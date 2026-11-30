@@ -33,6 +33,27 @@ function appendLog(msg) {
   }
 }
 
+const { computeAllBlueprints } = require('./blueprintEngine');
+
+let lastPushedBlueprintsJson = '';
+
+async function computeAndSyncBlueprints(telemetry) {
+  const blueprints = computeAllBlueprints(telemetry);
+  if (!blueprints) return;
+
+  const serialized = JSON.stringify(blueprints);
+  if (serialized !== lastPushedBlueprintsJson) {
+    lastPushedBlueprintsJson = serialized;
+    try {
+      await executeScreepsCommand(`Memory.buildQueue = ${serialized};`);
+      appendLog('[BLUEPRINT] Synced server-computed road & base blueprints.');
+    } catch (err) {
+      appendLog(`[BLUEPRINT ERR] ${err.message}`);
+    }
+  }
+}
+
+
 function parseRoomCoords(roomName) {
   const m = /^([WE])(\d+)([NS])(\d+)$/.exec(String(roomName || ''));
   if (!m) return { x: 0, y: 0 };
@@ -242,6 +263,7 @@ async function initScreepsSocket() {
               latestStats = parsed;
 
               computeAndSyncQuotas(parsed);
+              computeAndSyncBlueprints(parsed);
             } else {
               appendLog(String(line));
               latestStats.logs = recentConsoleLogs.slice();
