@@ -1,0 +1,12 @@
+services:
+  screeps-dashboard:
+    build: .
+    container_name: screeps-dashboard
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:3000:3000"
+    env_file:
+      - .env
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3000

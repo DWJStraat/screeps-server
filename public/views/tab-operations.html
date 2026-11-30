@@ -1,0 +1,114 @@
+<div class="eta-strip" style="grid-template-columns: repeat(4, 1fr);">
+  <div class="eta-card">
+    <span class="kpi-label">ATTACKER TARGET DOCTRINE</span>
+    <div class="eta-main" id="ops-summary-combat" style="color:var(--danger)">CREEPS FIRST</div>
+    <div class="eta-sub">Primary engagement rule for offensive squads</div>
+  </div>
+  <div class="eta-card">
+    <span class="kpi-label">THEFT &amp; RAIDING DOCTRINE</span>
+    <div class="eta-main" id="ops-summary-theft" style="color:var(--magenta)">HIT &amp; RUN</div>
+    <div class="eta-sub" id="ops-stolen-total">Total loot hauled home: 0 E</div>
+  </div>
+  <div class="eta-card">
+    <span class="kpi-label">DEFENSE &amp; FORTIFICATION POSTURE</span>
+    <div class="eta-main" id="ops-summary-defense" style="color:var(--cyan)">STANDARD</div>
+    <div class="eta-sub">Guard mobilization &amp; tower repair posture</div>
+  </div>
+  <div class="eta-card">
+    <span class="kpi-label">COLONY STRATEGIC DIRECTIVE</span>
+    <div class="eta-main" id="ops-summary-economy" style="color:var(--ok)">BALANCED</div>
+    <div class="eta-sub">Workforce &amp; expansion priority</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <span>Operations Command &amp; Priority Matrix (Memory.opsPriorities)</span>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <button class="btn btn-amber" onclick="OperationsRenderer.resetLootCounter()">RESET LOOT COUNTER</button>
+      <span id="ops-sync-status" style="color:var(--ok)">LIVE DOCTRINE</span>
+    </div>
+  </div>
+
+  <div class="controls-grid">
+    <!-- 1. Offensive Attacker Target Priority -->
+    <div class="control-box">
+      <label>1. ATTACKER TARGET PRIORITY DOCTRINE</label>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="ops-combat-armed_creeps_first" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('attackerTargetMode', 'armed_creeps_first')">
+          ARMED SCREEPS FIRST (SOLDIERS &amp; HEALERS FIRST)
+        </button>
+        <button id="ops-combat-creeps_first" class="btn btn-ok" onclick="OperationsRenderer.setPriority('attackerTargetMode', 'creeps_first')">
+          ALL NEARBY CREEPS FIRST (ARMED &amp; UNARMED)
+        </button>
+        <button id="ops-combat-economy_cripple" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('attackerTargetMode', 'economy_cripple')">
+          CRIPPLE ECONOMY (MINERS / CARRIERS FIRST)
+        </button>
+        <button id="ops-combat-spawns_towers_first" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('attackerTargetMode', 'spawns_towers_first')">
+          STRUCTURE BREACH (SPAWNS &amp; TOWERS FIRST)
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. Theft & Raiding Doctrine -->
+    <div class="control-box">
+      <label>2. THEFT &amp; RAIDING DOCTRINE (THIEF UNITS)</label>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="ops-theft-hit_and_run" class="btn btn-ok" onclick="OperationsRenderer.setPriority('theftDoctrine', 'hit_and_run')">
+          HIT &amp; RUN (STORAGE/TERMINAL/WORKERS, FLEE ON THREAT)
+        </button>
+        <button id="ops-theft-opportunistic" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('theftDoctrine', 'opportunistic')">
+          OPPORTUNISTIC RAID (ALL STORES &amp; WORKERS, EVADE RANGE 4)
+        </button>
+        <button id="ops-theft-scorched_earth" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('theftDoctrine', 'scorched_earth')">
+          SCORCHED EARTH (DRAIN TOWERS, SPAWNS &amp; WORKERS, NO RETREAT)
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. Home Defense Posture -->
+    <div class="control-box">
+      <label>3. HOME DEFENSE &amp; PERIMETER POSTURE</label>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="ops-def-standard" class="btn btn-ok" onclick="OperationsRenderer.setDefensePosture('standard')">
+          STANDARD (AUTO-GUARD ON INTRUSION)
+        </button>
+        <button id="ops-def-fortress" class="btn btn-cyan" onclick="OperationsRenderer.setDefensePosture('fortress')">
+          FORTRESS LOCKDOWN (2 STANDING GUARDS + MAX TOWERS)
+        </button>
+        <button id="ops-def-turtle" class="btn btn-cyan" onclick="OperationsRenderer.setDefensePosture('turtle')">
+          TURTLE / WAR ECONOMY (PAUSE UPGRADING, MAX DEFENSE)
+        </button>
+      </div>
+    </div>
+
+    <!-- 4. Colony Strategic Economy Focus -->
+    <div class="control-box">
+      <label>4. COLONY STRATEGIC WORKFORCE PRIORITY</label>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="ops-eco-balanced" class="btn btn-ok" onclick="OperationsRenderer.setEconomyFocus('balanced')">
+          BALANCED GROWTH (1 UPG / 1 BLD)
+        </button>
+        <button id="ops-eco-rcl_rush" class="btn btn-cyan" onclick="OperationsRenderer.setEconomyFocus('rcl_rush')">
+          RCL RUSH (3 UPGRADERS, FAST CONTROLLER LEVELING)
+        </button>
+        <button id="ops-eco-rapid_build" class="btn btn-cyan" onclick="OperationsRenderer.setEconomyFocus('rapid_build')">
+          INFRASTRUCTURE SURGE (3 BUILDERS, FORTIFY &amp; EXTEND)
+        </button>
+      </div>
+    </div>
+
+    <!-- 5. Automated Expansion Directive -->
+    <div class="control-box" style="grid-column: 1 / -1;">
+      <label>5. AUTOMATED EXPANSION DIRECTIVE</label>
+      <div class="input-row">
+        <button id="ops-exp-true" class="btn btn-ok" onclick="OperationsRenderer.setPriority('autoExpand', true)">
+          AUTO-EXPAND: ENABLED (CLAIM ON FREE GCL)
+        </button>
+        <button id="ops-exp-false" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('autoExpand', false)">
+          AUTO-EXPAND: MANUAL ONLY (SCOUT INTEL ONLY)
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

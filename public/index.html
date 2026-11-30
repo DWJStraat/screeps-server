@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCREEPS // OT SCADA COLONY SCHEMATIC</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+  <div data-view="/views/topbar.html"></div>
+  <div id="tab-pid" class="tab-pane active" data-view="/views/tab-pid.html"></div>
+  <div id="tab-spawner" class="tab-pane" data-view="/views/tab-spawner.html"></div>
+  <div id="tab-units" class="tab-pane" data-view="/views/tab-units.html"></div>
+  <div id="tab-budgets" class="tab-pane" data-view="/views/tab-budgets.html"></div>
+  <div id="tab-operations" class="tab-pane" data-view="/views/tab-operations.html"></div>
+  <div id="tab-expansion" class="tab-pane" data-view="/views/tab-expansion.html"></div>
+  <div id="tab-controls" class="tab-pane" data-view="/views/tab-controls.html"></div>
+  <div id="tab-debug" class="tab-pane" data-view="/views/tab-debug.html"></div>
+
+  <script src="/viewLoader.js"></script>
+  <script src="/controls.js"></script>
+  <script src="/pidPrimitives.js"></script>
+  <script src="/pidPipes.js"></script>
+  <script src="/pidNodes.js"></script>
+  <script src="/pidRenderer.js"></script>
+  <script src="/spawnerRenderer.js"></script>
+  <script src="/unitTelemetry.js"></script>
+  <script src="/budgetsRenderer.js"></script>
+  <script src="/operationsRenderer.js"></script>
+  <script src="/expansionRenderer.js"></script>
+  <script src="/debugRenderer.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

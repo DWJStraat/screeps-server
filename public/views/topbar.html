@@ -1,0 +1,27 @@
+<div class="topbar">
+  <div class="brand">HMI-01 // SCREEPS COLONY OT SCHEMATIC <span>[P&ID TELEMETRY]</span></div>
+  <div class="kpi-strip">
+    <div class="kpi"><span class="kpi-label">Room Sector</span><select id="room-select"></select></div>
+    <div class="kpi"><span class="kpi-label">PLC Tick</span><span class="kpi-val" id="kpi-tick">—</span></div>
+    <div class="kpi"><span class="kpi-label">CPU Load</span><span class="kpi-val" id="kpi-cpu">—</span></div>
+    <div class="kpi"><span class="kpi-label">CPU Bucket</span><span class="kpi-val" id="kpi-bucket">—</span></div>
+    <div class="kpi"><span class="kpi-label">GCL</span><span class="kpi-val" id="kpi-gcl">—</span></div>
+    <div class="kpi"><span class="kpi-label">Poll Sync</span><span class="kpi-val" id="kpi-sync" style="color:var(--muted)">—</span></div>
+  </div>
+</div>
+
+<div class="alarm-bar" id="alarm-bar">
+  <span style="color:var(--muted); font-size:11px;">ALARMS:</span>
+  <span class="alarm-tag alarm-ok">WAITING FOR TELEMETRY</span>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="tab-pid" onclick="ScreepsApp.switchTab('tab-pid')">P&ID ENERGY PIPELINE</button>
+  <button class="tab-btn" data-tab="tab-spawner" onclick="ScreepsApp.switchTab('tab-spawner')">SPAWNER QUEUE <span id="tab-queue-badge" style="color:var(--amber)"></span></button>
+  <button class="tab-btn" data-tab="tab-units" onclick="ScreepsApp.switchTab('tab-units')">UNIT TELEMETRY & ROLES</button>
+  <button class="tab-btn" data-tab="tab-budgets" onclick="ScreepsApp.switchTab('tab-budgets')">UNIT BUDGETS</button>
+  <button class="tab-btn" data-tab="tab-operations" onclick="ScreepsApp.switchTab('tab-operations')">OPERATIONS</button>
+  <button class="tab-btn" data-tab="tab-expansion" onclick="ScreepsApp.switchTab('tab-expansion')">EXPANSION & RECON INTEL</button>
+  <button class="tab-btn" data-tab="tab-controls" onclick="ScreepsApp.switchTab('tab-controls')">PLC ACTUATOR CONTROLS</button>
+  <button class="tab-btn" data-tab="tab-debug" onclick="ScreepsApp.switchTab('tab-debug')">DEBUG LOGGING</button>
+</div>

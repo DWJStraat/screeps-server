@@ -1,0 +1,54 @@
+<div style="display:flex; flex-direction:column; gap:12px;">
+  <!-- Active Fabrication Bays -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>Active Fabrication Bays (Spawns)</span>
+      <span id="spawn-energy-status" style="color:var(--ok)">ENERGY: —</span>
+    </div>
+    <div id="active-spawns-grid" class="controls-grid"></div>
+  </div>
+
+  <!-- Manual HMI Priority Queue -->
+  <div class="panel" style="overflow-x:auto;">
+    <div class="panel-header">
+      <span>Manual HMI Priority Queue (Memory.spawnQueue)</span>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <span id="manual-queue-count" style="color:var(--cyan)">0 QUEUED</span>
+        <button class="btn btn-danger" onclick="ScreepsControls.clearSpawnQueue()">PURGE ALL</button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Preset Role</th>
+          <th>Energy Budget</th>
+          <th>Target Room</th>
+          <th>Readiness</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="manual-queue-tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- Predicted Automatic Spawner Queue -->
+  <div class="panel" style="overflow-x:auto;">
+    <div class="panel-header">
+      <span>Predicted Automatic Spawner Queue (Deficits & Pre-Death Renewals)</span>
+      <span id="auto-queue-count" style="color:var(--muted)">0 PENDING</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Priority</th>
+          <th>Role</th>
+          <th>Trigger Reason</th>
+          <th>Min Energy Required</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="auto-queue-tbody"></tbody>
+    </table>
+  </div>
+</div>

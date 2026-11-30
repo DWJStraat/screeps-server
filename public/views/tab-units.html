@@ -1,0 +1,29 @@
+<div class="panel" style="overflow-x:auto;">
+  <div class="panel-header">
+    <span>Active Unit Telemetry & Body-Constrained Role Assignment</span>
+    <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+      <div class="part-legend">
+        <span><i class="dot" style="background:#ffab00"></i>WORK</span>
+        <span><i class="dot" style="background:#00e676"></i>CARRY</span>
+        <span><i class="dot" style="background:#00e5ff"></i>MOVE</span>
+        <span><i class="dot" style="background:#ff3d57"></i>ATK/RNG</span>
+        <span><i class="dot" style="background:#e040fb"></i>CLAIM</span>
+        <span><i class="dot" style="background:#90caf9"></i>HEAL/TGH</span>
+      </div>
+      <span id="unit-count" style="color:var(--muted)">0 UNITS</span>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Unit</th>
+        <th>State</th>
+        <th>Energy</th>
+        <th>TTL</th>
+        <th>Body Composition</th>
+        <th>Assigned Role (Constrained)</th>
+      </tr>
+    </thead>
+    <tbody id="unit-tbody"></tbody>
+  </table>
+</div>

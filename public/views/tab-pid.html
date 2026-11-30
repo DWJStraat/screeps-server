@@ -1,0 +1,31 @@
+<div class="eta-strip">
+  <div class="eta-card">
+    <span class="kpi-label">CONTROLLER UPGRADE ETA</span>
+    <div class="eta-main" id="eta-upgrade-time">—</div>
+    <div class="eta-sub" id="eta-upgrade-detail">Waiting for telemetry...</div>
+  </div>
+  <div class="eta-card">
+    <span class="kpi-label">CONSTRUCTION SITES ETA</span>
+    <div class="eta-main" id="eta-build-time">—</div>
+    <div class="eta-sub" id="eta-build-detail">Waiting for telemetry...</div>
+  </div>
+  <div class="eta-card">
+    <span class="kpi-label">ACTIVE WORK OUTPUT</span>
+    <div class="eta-main" id="eta-work-rate" style="color:var(--ok)">—</div>
+    <div class="eta-sub" id="eta-work-detail">Upgrader & Builder WORK parts</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <span>Expanded Process & Instrumentation Diagram (Live Transfer Traces)</span>
+    <span id="pid-room-meta" style="color:var(--muted)">RCL —</span>
+  </div>
+  <canvas id="pid-canvas" width="960" height="540" style="width:100%; max-height:70vh; object-fit:contain; background:#0c1017; border:1px solid #1e2736; display:block;"></canvas>
+  <div class="legend-strip">
+    <span><b style="color:#00e676">━━▶</b> Active Transfer (Recent Tick)</span>
+    <span><b style="color:#ffab00">┄┄▶</b> Storage / Buffer Drawdown</span>
+    <span><b style="color:#334155">┄┄</b> Idle Pipe</span>
+    <span><b style="color:#ff3d57">✕</b> Valve Closed</span>
+  </div>
+</div>

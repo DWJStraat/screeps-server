@@ -1,0 +1,146 @@
+<div class="panel">
+  <div class="panel-header">
+    <span>PLC Actuator &amp; Override Controls</span>
+    <span id="cmd-status" style="color:var(--ok)">READY</span>
+  </div>
+
+  <div class="controls-grid">
+    <!-- Flow Valve Enable/Disable Switches -->
+    <div class="control-box">
+      <label>PIPELINE FLOW VALVES (ENABLE / DISABLE)</label>
+      <div class="valve-grid">
+        <button id="valve-mining" class="btn btn-ok" onclick="ScreepsControls.toggleFlow('mining')">MINING: ON</button>
+        <button id="valve-carriers" class="btn btn-ok" onclick="ScreepsControls.toggleFlow('carriers')">CARRIERS: ON</button>
+        <button id="valve-upgrading" class="btn btn-ok" onclick="ScreepsControls.toggleFlow('upgrading')">UPGRADING: ON</button>
+        <button id="valve-building" class="btn btn-ok" onclick="ScreepsControls.toggleFlow('building')">BUILDING: ON</button>
+        <button id="valve-towers" class="btn btn-ok" onclick="ScreepsControls.toggleFlow('towers')">TOWER REFILL: ON</button>
+        <button id="valve-reserve" class="btn btn-ok" onclick="ScreepsControls.toggleReserve()">RESERVE LOCK: ON</button>
+      </div>
+    </div>
+
+    <!-- Preset Unit Fabricator with Energy Budget Slider -->
+    <div class="control-box">
+      <label>PRESET UNIT FABRICATOR (ENERGY BUDGET SLIDER)</label>
+      <div class="slider-row">
+        <span>BUDGET: <strong id="spawn-budget-val" style="color:var(--cyan)">550</strong> ENERGY</span>
+        <span id="spawn-budget-max" style="color:var(--muted)">MAX: 550</span>
+      </div>
+      <input type="range" id="spawn-budget-slider" min="200" max="3000" step="50" value="550"
+             oninput="ScreepsControls.updateBudgetLabel(this.value)" />
+      <div class="preset-grid">
+        <button class="btn btn-cyan" onclick="ScreepsControls.spawnPreset('static_miner')">+ STATIC MINER</button>
+        <button class="btn btn-ok" onclick="ScreepsControls.spawnPreset('carrier')">+ CARRIER</button>
+        <button class="btn btn-cyan" onclick="ScreepsControls.spawnPreset('harvester')">+ BACKUP LOGISTICS</button>
+        <button class="btn btn-amber" onclick="ScreepsControls.spawnPreset('upgrader')">+ UPGRADER</button>
+        <button class="btn btn-amber" onclick="ScreepsControls.spawnPreset('builder')">+ BUILDER</button>
+        <button class="btn btn-cyan" onclick="ScreepsControls.spawnPreset('conquer')">+ CONQUER</button>
+        <button class="btn btn-danger" onclick="ScreepsControls.spawnPreset('guard')">+ GUARD (DEF)</button>
+        <button class="btn btn-cyan" onclick="ScreepsControls.spawnPreset('tank')">+ TANK (DRAIN)</button>
+        <button class="btn btn-danger" onclick="ScreepsControls.spawnPreset('attacker')">+ ATTACKER (OFF)</button>
+        <button class="btn btn-cyan" onclick="ScreepsControls.spawnPreset('hunter')">+ HUNTER (RANGED)</button>
+        <button class="btn btn-amber" onclick="ScreepsControls.spawnPreset('thief')">+ THIEF (RAID)</button>
+      </div>
+    </div>
+
+    <!-- Goal Populace Per Role -->
+    <div class="control-box" style="grid-column: 1 / -1;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <label style="margin:0;">GOAL POPULACE PER ROLE (TARGET HEADCOUNT)</label>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-ok" onclick="ScreepsControls.applyPopulaceGoals()">APPLY GOALS</button>
+          <button class="btn btn-amber" onclick="ScreepsControls.resetPopulaceGoals()">AUTO / DEFAULT</button>
+        </div>
+      </div>
+      <div class="populace-grid">
+        <div class="pop-item">
+          <span>STATIC MINER</span>
+          <input type="number" id="goal-static_miner" min="0" max="10" value="2" />
+        </div>
+        <div class="pop-item">
+          <span>CARRIER</span>
+          <input type="number" id="goal-carrier" min="0" max="12" value="4" />
+        </div>
+        <div class="pop-item">
+          <span>BACKUP LOGISTICS</span>
+          <input type="number" id="goal-harvester" min="0" max="10" value="2" />
+        </div>
+        <div class="pop-item">
+          <span>UPGRADER</span>
+          <input type="number" id="goal-upgrader" min="0" max="10" value="1" />
+        </div>
+        <div class="pop-item">
+          <span>BUILDER</span>
+          <input type="number" id="goal-builder" min="0" max="10" value="1" />
+        </div>
+        <div class="pop-item">
+          <span>CONQUER</span>
+          <input type="number" id="goal-conquer" min="0" max="6" value="2" />
+        </div>
+        <div class="pop-item">
+          <span>GUARD (DEF)</span>
+          <input type="number" id="goal-guard" min="0" max="10" value="0" />
+        </div>
+        <div class="pop-item">
+          <span>TANK (DRAIN)</span>
+          <input type="number" id="goal-tank" min="0" max="10" value="0" />
+        </div>
+        <div class="pop-item">
+          <span>ATTACKER (OFF)</span>
+          <input type="number" id="goal-attacker" min="0" max="10" value="0" />
+        </div>
+        <div class="pop-item">
+          <span>HUNTER (RANGED)</span>
+          <input type="number" id="goal-hunter" min="0" max="10" value="0" />
+        </div>
+        <div class="pop-item">
+          <span>THIEF (RAID)</span>
+          <input type="number" id="goal-thief" min="0" max="10" value="0" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Expansion Target Control + Live Status Badge -->
+    <div class="control-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
+        <label style="margin:0;">EXPANSION / CONQUEST TARGET (Memory.conquerRoom)</label>
+        <span id="badge-conquer-room" class="alarm-tag" style="background:#1c2533; color:var(--muted); border:1px solid #303f56;">IDLE // NONE</span>
+      </div>
+      <div class="input-row">
+        <input type="text" id="conquer-input" placeholder="e.g. W23S44" />
+        <button class="btn btn-cyan" onclick="ScreepsControls.setConquerRoom()">ENGAGE</button>
+        <button class="btn btn-danger" onclick="ScreepsControls.clearConquerRoom()">ABORT</button>
+      </div>
+    </div>
+
+    <!-- Offensive Strike Target Control + Live Status Badge -->
+    <div class="control-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
+        <label style="margin:0;">OFFENSIVE STRIKE / RAID TARGET (Memory.attackRoom)</label>
+        <span id="badge-attack-room" class="alarm-tag" style="background:#1c2533; color:var(--muted); border:1px solid #303f56;">STAND DOWN</span>
+      </div>
+      <div class="input-row">
+        <input type="text" id="attack-input" placeholder="e.g. W26S43" />
+        <button class="btn btn-danger" onclick="ScreepsControls.setAttackRoom()">STRIKE</button>
+        <button class="btn btn-amber" onclick="ScreepsControls.clearAttackRoom()">STAND DOWN</button>
+      </div>
+    </div>
+
+    <!-- System Actions -->
+    <div class="control-box" style="grid-column: 1 / -1;">
+      <label>SYSTEM UTILITIES</label>
+      <div class="input-row">
+        <button class="btn btn-cyan" onclick="ScreepsControls.sendCmd('Game.cpu.generatePixel()')">MINT PIXEL</button>
+        <button class="btn btn-danger" onclick="ScreepsControls.clearSpawnQueue()">CLEAR SPAWN QUEUE</button>
+      </div>
+    </div>
+
+    <!-- Direct Console Injection -->
+    <div class="control-box" style="grid-column: 1 / -1;">
+      <label>DIRECT SCREEPS CONSOLE INJECTION</label>
+      <div class="input-row">
+        <input type="text" id="raw-cmd-input" placeholder="e.g. Game.spawns['Spawn1'].spawnCreep([WORK,CARRY,MOVE], 'harv_' + Game.time)" />
+        <button class="btn btn-cyan" onclick="ScreepsControls.sendRawCmd()">EXECUTE</button>
+      </div>
+    </div>
+  </div>
+</div>

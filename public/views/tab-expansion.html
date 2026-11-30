@@ -1,0 +1,89 @@
+<div class="eta-strip" style="grid-template-columns: repeat(4, 1fr);">
+  <div class="eta-card">
+    <span class="kpi-label">GCL COLONY CAPACITY</span>
+    <div class="eta-main" id="exp-gcl-slots">—</div>
+    <div class="eta-sub" id="exp-gcl-detail">Owned rooms vs GCL slots</div>
+  </div>
+  <div class="eta-card">
+    <span class="kpi-label">ACTIVE EXPANSION TARGET</span>
+    <div class="eta-main" id="exp-active-conquer" style="color:var(--cyan)">NONE</div>
+    <div class="eta-sub">Memory.conquerRoom</div>
+  </div>
+  <div class="eta-card">
+    <span class="kpi-label">ACTIVE REMOTE MINES</span>
+    <div class="eta-main" id="exp-remote-count" style="color:var(--ok)">0 SECTORS</div>
+    <div class="eta-sub" id="exp-remote-list">Unclaimed remote harvesting</div>
+  </div>
+  <div class="eta-card">
+    <span class="kpi-label">SCOUT RECON QUEUE</span>
+    <div class="eta-main" id="exp-scout-queue" style="color:var(--amber)">0 QUEUED</div>
+    <div class="eta-sub" id="exp-scout-detail">Unexplored neighbor sectors</div>
+  </div>
+</div>
+
+<!-- Custom Scout Coordinate Dispatch & Remote Mine Registration -->
+<div class="controls-grid" style="margin-bottom:12px;">
+  <div class="control-box">
+    <label>DISPATCH SCOUT TO CUSTOM REGION COORDINATES</label>
+    <div class="input-row">
+      <input type="text" id="scout-room-input" placeholder="Room (e.g. W24S45)" style="max-width:150px;" />
+      <input type="number" id="scout-x-input" min="1" max="48" value="25" placeholder="X (1-48)" style="max-width:85px;" />
+      <input type="number" id="scout-y-input" min="1" max="48" value="25" placeholder="Y (1-48)" style="max-width:85px;" />
+      <button class="btn btn-cyan" onclick="ExpansionRenderer.dispatchCustomScout()">DISPATCH SCOUT</button>
+      <button class="btn btn-danger" onclick="ExpansionRenderer.clearScoutQueue()">CLEAR QUEUE</button>
+    </div>
+  </div>
+
+  <div class="control-box">
+    <label>ADD REMOTE MINING SECTOR (NO CLAIM REQUIRED)</label>
+    <div class="input-row">
+      <input type="text" id="remote-room-input" placeholder="Remote Room (e.g. W24S44)" />
+      <button class="btn btn-ok" onclick="ExpansionRenderer.addRemoteMineFromInput(true)">REMOTE + RESERVE</button>
+      <button class="btn btn-amber" onclick="ExpansionRenderer.addRemoteMineFromInput(false)">MINE ONLY</button>
+    </div>
+  </div>
+</div>
+
+<!-- Active Remote Mining Operations Table -->
+<div class="panel" style="overflow-x:auto; margin-bottom:12px;">
+  <div class="panel-header">
+    <span>Active Remote Mining Sectors (Memory.remoteMines)</span>
+    <span id="remote-ops-status" style="color:var(--ok)">UNCLAIMED HARVESTING</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Remote Sector</th>
+        <th>Home Anchor</th>
+        <th>Controller Reservation</th>
+        <th>Sources</th>
+        <th>Hostiles</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="remote-mines-tbody"></tbody>
+  </table>
+</div>
+
+<!-- Scouted Sectors Intel Table -->
+<div class="panel" style="overflow-x:auto;">
+  <div class="panel-header">
+    <span>Scouted Sectors &amp; Expansion Suitability Intel</span>
+    <span id="intel-room-count" style="color:var(--muted)">0 SECTORS SCANNED</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Sector</th>
+        <th>Sources</th>
+        <th>Controller / Owner</th>
+        <th>Safe Mode</th>
+        <th>Hostiles</th>
+        <th>Swamp Tiles</th>
+        <th>Last Scanned</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="intel-tbody"></tbody>
+  </table>
+</div>
