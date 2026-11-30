@@ -2,11 +2,11 @@
  * telemetryProcessor.js - Node.js Server Telemetry Reassembler & Persistent Cache
  * 
  * Strategy:
- * - Named Export: Exports { TelemetryProcessor } matching server.js destructuring.
- * - Array Push & Event Hook: Captures logs pushed to client.logs array.
- * - Raw Item Sampling: Logs first 5 raw console messages to docker logs for verification.
- * - Fixed Capture Group Indexing: Uses match[1], match[2], match[3], match[4].
- * - Disk Persistence: Preserves static room terrain in ./data/terrainCache.json.
+ * - Named Export: Exports { TelemetryProcessor } for server.js destructuring.
+ * - Array & Polling Hook: Polls client.logs every 500ms alongside stream listeners to ensure
+ *   log processing even if client.logs array reference is replaced.
+ * - Array Destructuring: Uses `const [, tickStr, idxStr, totalStr, slice] = match` for clean parsing.
+ * - Persistent Storage: Saves and loads static room terrain to ./data/terrainCache.json.
  */
 
 const fs = require('fs');
@@ -14,12 +14,12 @@ const path = require('path');
 
 class TelemetryProcessor {
     constructor(client = null) {
-        console.log('[TelemetryProcessor] Initializing TelemetryProcessor instance...');
+        console.log('[TelemetryProcessor] Initializing TelemetryProcessor...');
         this.client = client;
         this.chunkBuffers = new Map(); // tick -> Map(idx -> slice)
+        this.processedLogSet = new Set();
         this.dataDir = path.join(__dirname, 'data');
         this.cacheFilePath = path.join(this.dataDir, 'terrainCache.json');
-        this.debugLogCount = 0; // Sample counter for incoming raw logs
         
         // Load persistent terrain cache from disk upon instantiation
         this.terrainCache = this.loadCacheFromDisk();
@@ -30,27 +30,46 @@ class TelemetryProcessor {
             rooms: {}
         };
 
-        // Bind automatically to API client events/stream if client instance is provided
         if (this.client) {
             this.bindClientListeners();
+            // Start 500ms polling interval as a fallback for client.logs
+            this.pollInterval = setInterval(() => this.pollClientLogs(), 500);
         } else {
             console.warn('[TelemetryProcessor] Warning: No client instance passed to constructor.');
         }
     }
 
     /**
-     * Binds to WebSocket / Screeps API client streams.
+     * Periodically inspects client.logs to capture log items even if array references change.
+     */
+    pollClientLogs() {
+        if (!this.client || !this.client.logs) return;
+
+        const logs = this.client.logs;
+        if (Array.isArray(logs)) {
+            for (let i = 0; i < logs.length; i++) {
+                const item = logs[i];
+                if (item && !this.processedLogSet.has(item)) {
+                    this.processedLogSet.add(item);
+                    if (this.processedLogSet.size > 2000) {
+                        this.processedLogSet.clear();
+                    }
+                    this.handleIncomingData(item);
+                }
+            }
+        }
+    }
+
+    /**
+     * Binds WebSocket / Screeps API client events.
      */
     bindClientListeners() {
-        console.log('[TelemetryProcessor] Inspecting client object for event stream binding...');
+        console.log('[TelemetryProcessor] Setting up client stream listeners...');
 
         if (!this.client) return;
 
-        let bound = false;
-
-        // Check 1: Is client.logs an Array? Intercept .push() calls directly
         if (this.client.logs && Array.isArray(this.client.logs)) {
-            console.log('[TelemetryProcessor] Hooked into client.logs array stream.');
+            console.log('[TelemetryProcessor] Hooked client.logs.push...');
             const originalPush = this.client.logs.push.bind(this.client.logs);
             const self = this;
             this.client.logs.push = function(...args) {
@@ -59,13 +78,8 @@ class TelemetryProcessor {
                 }
                 return originalPush(...args);
             };
-            for (const item of this.client.logs) {
-                this.handleIncomingData(item);
-            }
-            bound = true;
         }
 
-        // Check 2: Look for event emitter methods (.on, .addListener, .subscribe)
         const targets = [
             { name: 'client.logs', obj: this.client.logs },
             { name: 'client', obj: this.client },
@@ -77,35 +91,26 @@ class TelemetryProcessor {
             if (target.obj) {
                 const onFn = target.obj.on || target.obj.addListener || target.obj.subscribe;
                 if (typeof onFn === 'function') {
-                    console.log(`[TelemetryProcessor] Attaching listeners to ${target.name}...`);
+                    console.log(`[TelemetryProcessor] Subscribed to ${target.name} events.`);
                     const safeOn = onFn.bind(target.obj);
                     ['log', 'line', 'console', 'message', 'data'].forEach(evt => {
                         try {
                             safeOn(evt, (data) => this.handleIncomingData(data));
-                        } catch (e) {
-                            // Ignore unsupported event names
-                        }
+                        } catch (e) {}
                     });
-                    bound = true;
                 }
             }
         }
 
         this.latestState.status = 'CONNECTED';
-        console.log('[TelemetryProcessor] Stream binding complete. Status set to CONNECTED.');
+        console.log('[TelemetryProcessor] Connection status set to CONNECTED.');
     }
 
     /**
-     * Deep handler for incoming log items. Recursively unpacks nested objects/arrays.
+     * Unpacks nested console line objects.
      */
     handleIncomingData(data) {
         if (!data) return;
-
-        // Print initial raw log samples to docker logs to confirm stream flow
-        if (this.debugLogCount < 5) {
-            this.debugLogCount++;
-            console.log(`[TelemetryProcessor DEBUG] Sample raw log item #${this.debugLogCount}:`, typeof data === 'object' ? JSON.stringify(data).slice(0, 150) : String(data).slice(0, 150));
-        }
 
         if (typeof data === 'string') {
             this.processConsoleLine(data);
@@ -147,7 +152,7 @@ class TelemetryProcessor {
             if (fs.existsSync(this.cacheFilePath)) {
                 const data = fs.readFileSync(this.cacheFilePath, 'utf8');
                 const parsed = JSON.parse(data);
-                console.log(`[TelemetryProcessor] Persistent terrain cache loaded from disk. Cached rooms: ${Object.keys(parsed).join(', ') || 'none'}`);
+                console.log(`[TelemetryProcessor] Terrain cache loaded from disk. Cached rooms: ${Object.keys(parsed).join(', ') || 'none'}`);
                 return parsed;
             }
         } catch (err) {
@@ -165,7 +170,7 @@ class TelemetryProcessor {
                 fs.mkdirSync(this.dataDir, { recursive: true });
             }
             fs.writeFileSync(this.cacheFilePath, JSON.stringify(this.terrainCache, null, 2), 'utf8');
-            console.log('[TelemetryProcessor] Terrain cache successfully saved to disk.');
+            console.log('[TelemetryProcessor] Terrain cache saved to disk.');
         } catch (err) {
             console.error('[TelemetryProcessor] Failed to write terrain cache to disk:', err.message);
         }
@@ -179,19 +184,23 @@ class TelemetryProcessor {
 
         this.latestState.status = 'CONNECTED';
 
-        // Extract tick, idx, total, and base64 payload cleanly via regex capture groups
         const match = line.match(/_OT_B64_CHUNK_:(\d+):(\d+):(\d+):([A-Za-z0-9+/=]+)/);
         if (!match) {
-            console.warn(`[TelemetryProcessor] Chunk delimiter found but regex pattern failed for line: ${line.slice(0, 100)}...`);
+            console.warn(`[TelemetryProcessor] Found chunk tag but regex match failed for line: ${line.slice(0, 100)}`);
             return null;
         }
 
-        const tick = parseInt(match[1], 10);
-        const idx = parseInt(match[2], 10);
-        const total = parseInt(match[3], 10);
-        const slice = match[4];
+        const [, tickStr, idxStr, totalStr, slice] = match;
+        const tick = parseInt(tickStr, 10);
+        const idx = parseInt(idxStr, 10);
+        const total = parseInt(totalStr, 10);
 
-        console.log(`[TelemetryProcessor] Processing chunk [${idx + 1}/${total}] for tick ${tick} (${slice.length} base64 chars)`);
+        if (isNaN(tick) || isNaN(idx) || isNaN(total)) {
+            console.warn(`[TelemetryProcessor] Header parse failed: tick=${tickStr}, idx=${idxStr}, total=${totalStr}`);
+            return null;
+        }
+
+        console.log(`[TelemetryProcessor] Ingested chunk [${idx + 1}/${total}] for tick ${tick} (${slice.length} base64 chars)`);
 
         if (!this.chunkBuffers.has(tick)) {
             this.chunkBuffers.set(tick, new Map());
@@ -240,7 +249,6 @@ class TelemetryProcessor {
                     this.latestState.rooms[roomName] = {};
                 }
 
-                // If full frame included new static terrain, save to disk cache
                 if (incomingRoom.terrain) {
                     console.log(`[TelemetryProcessor] New static terrain received for room ${roomName}.`);
                     if (!this.terrainCache[roomName] || this.terrainCache[roomName].terrain !== incomingRoom.terrain) {
@@ -252,7 +260,6 @@ class TelemetryProcessor {
                     }
                 }
 
-                // Merge room state, injecting disk-cached terrain when missing in fast/subsequent full frames
                 this.latestState.rooms[roomName] = {
                     ...this.latestState.rooms[roomName],
                     ...incomingRoom,
