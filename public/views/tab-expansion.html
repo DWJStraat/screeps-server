@@ -9,6 +9,26 @@
     <div class="eta-main" id="exp-active-conquer" style="color:var(--cyan)">NONE</div>
     <div class="eta-sub">Memory.conquerRoom</div>
   </div>
+  <!-- Inter-Room Collaboration & Creep Redistribution Panel -->
+<div class="panel" style="overflow-x:auto; margin-bottom:12px;">
+  <div class="panel-header">
+    <span>Inter-Room Collaboration &amp; Surplus Creep Redistribution</span>
+    <span id="collab-ops-status" style="color:var(--cyan)">0 ACTIVE ROUTES</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Operation Type</th>
+        <th>Origin Colony</th>
+        <th>Destination Colony</th>
+        <th>Assigned Units / Quota</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody id="collab-ops-tbody"></tbody>
+  </table>
+</div>
+
   <div class="eta-card">
     <span class="kpi-label">ACTIVE REMOTE MINES</span>
     <div class="eta-main" id="exp-remote-count" style="color:var(--ok)">0 SECTORS</div>
