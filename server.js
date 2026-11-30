@@ -33,7 +33,6 @@ function appendLog(msg) {
   }
 }
 
-const { computeAllBlueprints } = require('./blueprintEngine');
 
 let lastPushedBlueprintsJson = '';
 
