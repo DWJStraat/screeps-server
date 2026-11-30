@@ -1,12 +1,16 @@
+version: '0.2'
+
 services:
-  screeps-dashboard:
-    build: .
-    container_name: screeps-dashboard
+  screeps-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: screeps-dashboard-server
     restart: unless-stopped
     ports:
-      - "0.0.0.0:3000:3000"
+      - "3000:3000"
     env_file:
       - .env
-    environment:
-      - HOST=0.0.0.0
-      - PORT=3000
+    volumes:
+      # Mount persistent data directory for telemetry terrain caching
+      - ./data:/app/data

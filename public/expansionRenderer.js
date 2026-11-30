@@ -1,3 +1,5 @@
+
+
 window.ExpansionRenderer = {
   dispatchCustomScout() {
     const roomInput = document.getElementById('scout-room-input');
@@ -69,6 +71,9 @@ window.ExpansionRenderer = {
 
   render(data) {
     if (!data) return;
+        if (window.CollabRenderer) {
+      window.CollabRenderer.render(data);
+    }
 
     const myRoomCount = Object.keys(data.rooms || {}).length;
     const gclLevel = data.gcl || 1;
