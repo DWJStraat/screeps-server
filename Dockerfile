@@ -8,6 +8,7 @@ RUN npm ci --only=production || npm install --only=production
 
 # Copy dashboard server and static frontend
 COPY server.js ./
+COPY quotaEngine.js ./
 COPY public ./public
 
 ENV NODE_ENV=production

@@ -2,6 +2,8 @@ const express = require('express');
 const http = require('http');
 const https = require('https');
 const path = require('path');
+const { computeServerQuotas } = require('./quotaEngine');
+
 require('dotenv').config();
 
 const app = express();
@@ -95,6 +97,25 @@ async function executeScreepsCommand(expression) {
     shard: SHARD
   });
 }
+
+let lastPushedQuotasJson = '';
+
+async function computeAndSyncQuotas(telemetry) {
+  const quotas = computeServerQuotas(telemetry);
+  if (!quotas) return;
+
+  const serialized = JSON.stringify(quotas);
+  if (serialized !== lastPushedQuotasJson) {
+    lastPushedQuotasJson = serialized;
+    try {
+      await executeScreepsCommand(`Memory.serverQuotas = ${serialized};`);
+      appendLog('[QUOTAS] Synced server workforce quotas to Screeps Memory.');
+    } catch (err) {
+      appendLog(`[QUOTAS ERR] ${err.message}`);
+    }
+  }
+}
+
 
 async function computeAndSyncDirectives(telemetry) {
   if (!telemetry || !telemetry.rooms || !TOKEN) return;
@@ -220,7 +241,7 @@ async function initScreepsSocket() {
               parsed.logs = recentConsoleLogs.slice();
               latestStats = parsed;
 
-              computeAndSyncDirectives(parsed);
+              computeAndSyncQuotas(parsed);
             } else {
               appendLog(String(line));
               latestStats.logs = recentConsoleLogs.slice();
