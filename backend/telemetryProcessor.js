@@ -1,211 +1,102 @@
-/**
- * telemetryProcessor.js - Node.js Server Telemetry Reassembler & Persistent Cache
- * 
- * Strategy:
- * - Named Export: Exports { TelemetryProcessor } for server.js destructuring.
- * - Array & Polling Hook: Polls client.logs every 500ms alongside stream listeners to ensure
- *   log processing even if client.logs array reference is replaced.
- * - Array Destructuring: Uses `const [, tickStr, idxStr, totalStr, slice] = match` for clean parsing.
- * - Persistent Storage: Saves and loads static room terrain to ./data/terrainCache.json.
- */
-
 const fs = require('fs');
 const path = require('path');
 
+let computeServerQuotas = null;
+let computeInterRoomCollaboration = null;
+let computeGlobalOrders = null;
+let computeAllBlueprints = null;
+
+try { ({ computeServerQuotas } = require('./quotaEngine')); } catch (_) {}
+try { ({ computeInterRoomCollaboration } = require('./logisticsEngine')); } catch (_) {}
+try { ({ computeGlobalOrders } = require('./productionBroker')); } catch (_) {}
+try { ({ computeAllBlueprints } = require('./blueprintengine')); } catch (_) {}
+
 class TelemetryProcessor {
     constructor(client = null) {
-        console.log('[TelemetryProcessor] Initializing TelemetryProcessor...');
         this.client = client;
-        this.chunkBuffers = new Map(); // tick -> Map(idx -> slice)
-        this.processedLogSet = new Set();
+        this.chunkBuffers = new Map();
+        this.bodyPartsCache = {};
         this.dataDir = path.join(__dirname, 'data');
         this.cacheFilePath = path.join(this.dataDir, 'terrainCache.json');
-        
-        // Load persistent terrain cache from disk upon instantiation
         this.terrainCache = this.loadCacheFromDisk();
-        this.latestState = {
+
+        this.lastPushedQuotasJson = '';
+        this.lastPushedLogisticsJson = '';
+        this.lastPushedReassignJson = '';
+        this.lastPushedOrdersJson = '';
+        this.lastPushedBlueprintsJson = '';
+
+        this.latestStats = {
             status: client ? 'CONNECTED' : 'DISCONNECTED',
-            lastTick: 0,
-            system: {},
-            rooms: {}
+            connected: Boolean(client),
+            error: 'Waiting for first __OT_B64_CHUNK__ telemetry packet from Screeps...',
+            logs: []
         };
-
-        if (this.client) {
-            this.bindClientListeners();
-            // Start 500ms polling interval as a fallback for client.logs
-            this.pollInterval = setInterval(() => this.pollClientLogs(), 500);
-        } else {
-            console.warn('[TelemetryProcessor] Warning: No client instance passed to constructor.');
-        }
     }
 
-    /**
-     * Periodically inspects client.logs to capture log items even if array references change.
-     */
-    pollClientLogs() {
-        if (!this.client || !this.client.logs) return;
-
-        const logs = this.client.logs;
-        if (Array.isArray(logs)) {
-            for (let i = 0; i < logs.length; i++) {
-                const item = logs[i];
-                if (item && !this.processedLogSet.has(item)) {
-                    this.processedLogSet.add(item);
-                    if (this.processedLogSet.size > 2000) {
-                        this.processedLogSet.clear();
-                    }
-                    this.handleIncomingData(item);
-                }
-            }
+    getLatestStats() {
+        if (this.client && typeof this.client.getLogs === 'function') {
+            this.latestStats.logs = this.client.getLogs();
         }
+        return this.latestStats;
     }
 
-    /**
-     * Binds WebSocket / Screeps API client events.
-     */
-    bindClientListeners() {
-        console.log('[TelemetryProcessor] Setting up client stream listeners...');
-
-        if (!this.client) return;
-
-        if (this.client.logs && Array.isArray(this.client.logs)) {
-            console.log('[TelemetryProcessor] Hooked client.logs.push...');
-            const originalPush = this.client.logs.push.bind(this.client.logs);
-            const self = this;
-            this.client.logs.push = function(...args) {
-                for (const item of args) {
-                    self.handleIncomingData(item);
-                }
-                return originalPush(...args);
-            };
-        }
-
-        const targets = [
-            { name: 'client.logs', obj: this.client.logs },
-            { name: 'client', obj: this.client },
-            { name: 'client.socket', obj: this.client.socket },
-            { name: 'client.ws', obj: this.client.ws }
-        ];
-
-        for (const target of targets) {
-            if (target.obj) {
-                const onFn = target.obj.on || target.obj.addListener || target.obj.subscribe;
-                if (typeof onFn === 'function') {
-                    console.log(`[TelemetryProcessor] Subscribed to ${target.name} events.`);
-                    const safeOn = onFn.bind(target.obj);
-                    ['log', 'line', 'console', 'message', 'data'].forEach(evt => {
-                        try {
-                            safeOn(evt, (data) => this.handleIncomingData(data));
-                        } catch (e) {}
-                    });
-                }
-            }
-        }
-
-        this.latestState.status = 'CONNECTED';
-        console.log('[TelemetryProcessor] Connection status set to CONNECTED.');
-    }
-
-    /**
-     * Unpacks nested console line objects.
-     */
-    handleIncomingData(data) {
-        if (!data) return;
-
-        if (typeof data === 'string') {
-            this.processConsoleLine(data);
-        } else if (Array.isArray(data)) {
-            for (const item of data) {
-                this.handleIncomingData(item);
-            }
-        } else if (typeof data === 'object') {
-            if (data.messages && Array.isArray(data.messages.log)) {
-                for (const line of data.messages.log) {
-                    this.handleIncomingData(line);
-                }
-            }
-            if (data.log && Array.isArray(data.log)) {
-                for (const line of data.log) {
-                    this.handleIncomingData(line);
-                }
-            }
-            if (data.logs && Array.isArray(data.logs)) {
-                for (const line of data.logs) {
-                    this.handleIncomingData(line);
-                }
-            }
-            if (typeof data.line === 'string') this.processConsoleLine(data.line);
-            if (typeof data.message === 'string') this.processConsoleLine(data.message);
-            if (typeof data.text === 'string') this.processConsoleLine(data.text);
-            if (typeof data.data === 'string') this.processConsoleLine(data.data);
-        }
-    }
-
-    /**
-     * Loads persisted terrain cache from disk on server startup.
-     */
     loadCacheFromDisk() {
         try {
-            if (!fs.existsSync(this.dataDir)) {
-                fs.mkdirSync(this.dataDir, { recursive: true });
-            }
+            if (!fs.existsSync(this.dataDir)) fs.mkdirSync(this.dataDir, { recursive: true });
             if (fs.existsSync(this.cacheFilePath)) {
-                const data = fs.readFileSync(this.cacheFilePath, 'utf8');
-                const parsed = JSON.parse(data);
-                console.log(`[TelemetryProcessor] Terrain cache loaded from disk. Cached rooms: ${Object.keys(parsed).join(', ') || 'none'}`);
-                return parsed;
+                return JSON.parse(fs.readFileSync(this.cacheFilePath, 'utf8'));
             }
         } catch (err) {
-            console.error('[TelemetryProcessor] Failed to read terrain cache from disk:', err.message);
+            console.error('[TelemetryProcessor] Cache read error:', err.message);
         }
         return {};
     }
 
-    /**
-     * Writes updated terrain cache to disk.
-     */
     saveCacheToDisk() {
         try {
-            if (!fs.existsSync(this.dataDir)) {
-                fs.mkdirSync(this.dataDir, { recursive: true });
-            }
+            if (!fs.existsSync(this.dataDir)) fs.mkdirSync(this.dataDir, { recursive: true });
             fs.writeFileSync(this.cacheFilePath, JSON.stringify(this.terrainCache, null, 2), 'utf8');
-            console.log('[TelemetryProcessor] Terrain cache saved to disk.');
         } catch (err) {
-            console.error('[TelemetryProcessor] Failed to write terrain cache to disk:', err.message);
+            console.error('[TelemetryProcessor] Cache write error:', err.message);
         }
     }
 
-    /**
-     * Ingests single console log line and reassembles chunked telemetry payloads.
-     */
-    processConsoleLine(line) {
-        if (!line || typeof line !== 'string' || !line.includes('_OT_B64_CHUNK_:')) return null;
+    handleIncomingData(data) {
+        if (!data) return;
+        if (typeof data === 'string') {
+            this.processConsoleLine(data);
+        } else if (Array.isArray(data)) {
+            for (const item of data) this.handleIncomingData(item);
+        } else if (typeof data === 'object' && data.messages && Array.isArray(data.messages.log)) {
+            for (const line of data.messages.log) this.processConsoleLine(line);
+        }
+    }
 
-        this.latestState.status = 'CONNECTED';
+    processConsoleLine(line) {
+        if (!line || typeof line !== 'string') return;
+
+        if (line.includes('__OT_B64__:')) {
+            const m = line.match(/__OT_B64__:([A-Za-z0-9+/=]+)/);
+            if (m && m[1]) this.decodeAndCommit(m[1]);
+            return;
+        }
+
+        if (!line.includes('_OT_B64_CHUNK_:')) return;
 
         const match = line.match(/_OT_B64_CHUNK_:(\d+):(\d+):(\d+):([A-Za-z0-9+/=]+)/);
-        if (!match) {
-            console.warn(`[TelemetryProcessor] Found chunk tag but regex match failed for line: ${line.slice(0, 100)}`);
-            return null;
-        }
+        if (!match) return;
 
         const [, tickStr, idxStr, totalStr, slice] = match;
         const tick = parseInt(tickStr, 10);
         const idx = parseInt(idxStr, 10);
         const total = parseInt(totalStr, 10);
-
-        if (isNaN(tick) || isNaN(idx) || isNaN(total)) {
-            console.warn(`[TelemetryProcessor] Header parse failed: tick=${tickStr}, idx=${idxStr}, total=${totalStr}`);
-            return null;
-        }
-
-        console.log(`[TelemetryProcessor] Ingested chunk [${idx + 1}/${total}] for tick ${tick} (${slice.length} base64 chars)`);
+        if (isNaN(tick) || isNaN(idx) || isNaN(total)) return;
 
         if (!this.chunkBuffers.has(tick)) {
             this.chunkBuffers.set(tick, new Map());
             for (const oldTick of this.chunkBuffers.keys()) {
-                if (oldTick < tick - 5) this.chunkBuffers.delete(oldTick);
+                if (oldTick < tick - 8) this.chunkBuffers.delete(oldTick);
             }
         }
 
@@ -213,77 +104,128 @@ class TelemetryProcessor {
         tickMap.set(idx, slice);
 
         if (tickMap.size === total) {
-            console.log(`[TelemetryProcessor] All ${total} chunks received for tick ${tick}. Reassembling...`);
-            let fullB64 = '';
-            for (let i = 0; i < total; i++) {
-                fullB64 += tickMap.get(i);
-            }
+            const ordered = [];
+            for (let i = 0; i < total; i++) ordered.push(tickMap.get(i) || '');
             this.chunkBuffers.delete(tick);
-            return this.handleParsedPayload(fullB64);
+            this.decodeAndCommit(ordered.join(''));
         }
-
-        return null;
     }
 
-    /**
-     * Decodes Base64 string, parses JSON, updates merged state, and persists new terrain to disk.
-     */
-    handleParsedPayload(b64String) {
-        try {
-            console.log(`[TelemetryProcessor] Decoding Base64 payload (${b64String.length} chars)...`);
-            const jsonStr = Buffer.from(b64String, 'base64').toString('utf8');
-            const payload = JSON.parse(jsonStr);
+    mergeWithCachedState(parsed) {
+        const prev = this.latestStats && !this.latestStats.error ? this.latestStats : {};
 
-            console.log(`[TelemetryProcessor] Telemetry payload parsed successfully! Tick: ${payload.tick}, Type: ${payload.type}`);
+        if (!parsed.fullSync) {
+            if (!parsed.roomIntel && prev.roomIntel) parsed.roomIntel = prev.roomIntel;
+            if (!parsed.opsPriorities && prev.opsPriorities) parsed.opsPriorities = prev.opsPriorities;
+            if (!parsed.roleEnergyCaps && prev.roleEnergyCaps) parsed.roleEnergyCaps = prev.roleEnergyCaps;
+            if (!parsed.goalPopulace && prev.goalPopulace) parsed.goalPopulace = prev.goalPopulace;
+        }
 
-            let terrainCacheUpdated = false;
+        let terrainUpdated = false;
+        if (parsed.rooms) {
+            for (const rn of Object.keys(parsed.rooms)) {
+                const roomObj = parsed.rooms[rn];
+                const prevRoom = prev.rooms && prev.rooms[rn];
 
-            this.latestState.status = 'CONNECTED';
-            this.latestState.lastTick = payload.tick;
-            this.latestState.system = payload.system || {};
-
-            for (const roomName in payload.rooms) {
-                const incomingRoom = payload.rooms[roomName];
-
-                if (!this.latestState.rooms[roomName]) {
-                    this.latestState.rooms[roomName] = {};
+                if (roomObj.terrain && roomObj.terrain.length === 2500) {
+                    if (this.terrainCache[rn] !== roomObj.terrain) {
+                        this.terrainCache[rn] = roomObj.terrain;
+                        terrainUpdated = true;
+                    }
+                } else if (this.terrainCache[rn]) {
+                    roomObj.terrain = this.terrainCache[rn];
                 }
 
-                if (incomingRoom.terrain) {
-                    console.log(`[TelemetryProcessor] New static terrain received for room ${roomName}.`);
-                    if (!this.terrainCache[roomName] || this.terrainCache[roomName].terrain !== incomingRoom.terrain) {
-                        this.terrainCache[roomName] = {
-                            terrain: incomingRoom.terrain,
-                            lastUpdatedTick: payload.tick
-                        };
-                        terrainCacheUpdated = true;
+                if (!roomObj.goalPopulace && prevRoom && prevRoom.goalPopulace) {
+                    roomObj.goalPopulace = prevRoom.goalPopulace;
+                }
+
+                const creeps = roomObj.topology && roomObj.topology.creeps;
+                if (Array.isArray(creeps)) {
+                    for (const c of creeps) {
+                        if (Array.isArray(c.bodyParts)) {
+                            this.bodyPartsCache[c.name] = c.bodyParts;
+                        } else if (this.bodyPartsCache[c.name]) {
+                            c.bodyParts = this.bodyPartsCache[c.name];
+                        }
                     }
                 }
-
-                this.latestState.rooms[roomName] = {
-                    ...this.latestState.rooms[roomName],
-                    ...incomingRoom,
-                    terrain: incomingRoom.terrain || (this.terrainCache[roomName] ? this.terrainCache[roomName].terrain : null)
-                };
             }
+        }
+        if (terrainUpdated) this.saveCacheToDisk();
 
-            if (terrainCacheUpdated) {
-                this.saveCacheToDisk();
-            }
+        return parsed;
+    }
 
-            return this.latestState;
+    decodeAndCommit(b64String) {
+        if (!b64String || typeof b64String !== 'string') return;
+        try {
+            const decoded = Buffer.from(b64String, 'base64').toString('utf8');
+            if (!decoded) return;
+            const merged = this.mergeWithCachedState(JSON.parse(decoded));
+
+            merged.status = 'CONNECTED';
+            merged.connected = true;
+            merged.fetchedAt = new Date().toLocaleTimeString();
+            merged.logs = this.client ? this.client.getLogs() : [];
+            this.latestStats = merged;
+
+            this.runServerEngines(merged);
         } catch (err) {
-            console.error('[TelemetryProcessor] Error decoding or parsing telemetry payload:', err.message);
-            return null;
+            console.error('[TelemetryProcessor] Decode error:', err.message);
         }
     }
 
-    getLatestStats() {
-        return this.latestState;
-    }
+    async runServerEngines(telemetry) {
+        if (!this.client) return;
 
-    getMergedState() {
-        return this.latestState;
+        let quotas = null;
+        if (typeof computeServerQuotas === 'function') {
+            quotas = computeServerQuotas(telemetry);
+            const qJson = JSON.stringify(quotas || {});
+            if (quotas && qJson !== this.lastPushedQuotasJson) {
+                this.lastPushedQuotasJson = qJson;
+                this.client.executeCommand(`Memory.serverQuotas = ${qJson};`).catch(() => {});
+            }
+        }
+
+        if (typeof computeInterRoomCollaboration === 'function') {
+            const collab = computeInterRoomCollaboration(telemetry, quotas);
+            if (collab && collab.plan) {
+                const lJson = JSON.stringify(collab.plan);
+                if (lJson !== this.lastPushedLogisticsJson) {
+                    this.lastPushedLogisticsJson = lJson;
+                    this.client.executeCommand(`Memory.serverLogistics = ${lJson};`).catch(() => {});
+                }
+            }
+            if (collab && collab.reassignments && Object.keys(collab.reassignments).length > 0) {
+                const rJson = JSON.stringify(collab.reassignments);
+                if (rJson !== this.lastPushedReassignJson) {
+                    this.lastPushedReassignJson = rJson;
+                    this.client.executeCommand(`Memory.creepReassignments = Object.assign(Memory.creepReassignments || {}, ${rJson});`).catch(() => {});
+                }
+            }
+        }
+
+        if (typeof computeGlobalOrders === 'function') {
+            const orders = computeGlobalOrders(telemetry) || [];
+            const oJson = JSON.stringify(orders);
+            if (oJson !== this.lastPushedOrdersJson) {
+                this.lastPushedOrdersJson = oJson;
+                this.client.executeCommand(`Memory.globalOrders = ${oJson};`).catch(() => {});
+            }
+        }
+
+        if (telemetry.fullSync && typeof computeAllBlueprints === 'function') {
+            const bps = computeAllBlueprints(telemetry);
+            if (bps) {
+                const bJson = JSON.stringify(bps);
+                if (bJson !== this.lastPushedBlueprintsJson) {
+                    this.lastPushedBlueprintsJson = bJson;
+                    this.client.executeCommand(`Memory.buildQueue = ${bJson};`).catch(() => {});
+                }
+            }
+        }
     }
 }
 

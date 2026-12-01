@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
 const { ScreepsClient } = require('./backend/screepsClient');
 const { TelemetryProcessor } = require('./backend/telemetryProcessor');
@@ -20,9 +20,11 @@ const processor = new TelemetryProcessor(client);
 app.use(express.json());
 app.use(express.static(PUBLIC_DIR));
 
+let pingTimer = null;
+
 async function initScreepsSocket() {
   if (!TOKEN) {
-    console.error('SCREEPS_TOKEN is missing in .env');
+    console.error('[FATAL] SCREEPS_TOKEN is missing! Check your .env file.');
     processor.latestStats.error = 'SCREEPS_TOKEN missing in .env';
     return;
   }
@@ -38,38 +40,70 @@ async function initScreepsSocket() {
     const ws = new globalThis.WebSocket(socketEndpoint);
 
     ws.addEventListener('open', () => {
+      console.log('[SOCKET] Connected to Screeps WebSocket, authenticating...');
       ws.send(`auth ${TOKEN}`);
+
+      if (pingTimer) clearInterval(pingTimer);
+      pingTimer = setInterval(() => {
+        if (ws.readyState === globalThis.WebSocket.OPEN) {
+          ws.send('ping');
+        }
+      }, 20000);
     });
 
     ws.addEventListener('message', (event) => {
       const msg = String(event.data || '');
+      if (!msg || msg === 'pong') return;
+
       if (msg.startsWith('auth ok')) {
-        ws.send(`subscribe user:${userId}/console`);
-        console.log(`Connected to Screeps console stream on ${SHARD} (user: ${me.username})`);
+        const subCmd = `subscribe user:${userId}/console`;
+        ws.send(subCmd);
+        processor.latestStats.connected = true;
+        processor.latestStats.status = 'CONNECTED';
+        console.log(`Connected to Screeps console stream on ${SHARD} (user: ${me.username}, sub: ${subCmd})`);
         client.appendLog(`Connected to Screeps console stream on ${SHARD}`);
         return;
       }
 
-      if (!msg.startsWith('[')) return;
+      if (msg.startsWith('auth failed')) {
+        console.error('[SOCKET] Authentication failed — verify SCREEPS_TOKEN');
+        processor.latestStats.connected = false;
+        processor.latestStats.status = 'AUTH_FAILED';
+        processor.latestStats.error = 'Screeps auth failed — invalid SCREEPS_TOKEN';
+        return;
+      }
+
+      if (!msg.startsWith('[')) {
+        console.log('[SOCKET FRAME]', msg.slice(0, 120));
+        return;
+      }
+
       try {
         const [channel, data] = JSON.parse(msg);
         if (!channel || !channel.endsWith('/console') || !data) return;
-        if (data.shard && data.shard !== SHARD) return;
 
         if (data.error) {
+          console.error('[SCREEPS RUNTIME ERROR]', data.error);
           client.appendLog(`[RUNTIME ERROR] ${data.error}`);
         }
 
         const logs = (data.messages && data.messages.log) || [];
         for (const line of logs) {
-          processor.processLine(line);
+          processor.handleIncomingData(line);
+
+          if (typeof line === 'string' && !line.includes('_OT_B64') && line !== 'undefined' && line !== '[object Object]') {
+            client.appendLog(line);
+          }
         }
-      } catch (_) {
-        // Ignore non-JSON heartbeat frames
+      } catch (err) {
+        console.error('[SOCKET PARSE ERR]', err.message);
       }
     });
 
     ws.addEventListener('close', () => {
+      if (pingTimer) clearInterval(pingTimer);
+      processor.latestStats.connected = false;
+      processor.latestStats.status = 'DISCONNECTED';
       client.appendLog('[SOCKET] Disconnected — reconnecting in 5s...');
       setTimeout(initScreepsSocket, 5000);
     });

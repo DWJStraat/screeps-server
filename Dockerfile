@@ -4,9 +4,9 @@ WORKDIR /app
 
 # Install production dependencies first for layer caching
 COPY package*.json ./
-RUN npm ci --only=production || npm install --only=production
+RUN npm ci --omit=dev || npm install --omit=dev
 
-# Copy dashboard server and static frontend
+# Copy application code and static frontend (never COPY .env into the image)
 COPY server.js ./server.js
 COPY backend ./backend
 COPY public ./public

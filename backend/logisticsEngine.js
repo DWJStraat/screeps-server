@@ -33,31 +33,48 @@ function computeMobileRedistribution(rooms, quotas) {
       const roleCreeps = allCreeps.filter((c) => c.role === role);
 
       const qRoles = (quotas && quotas[rn] && quotas[rn].roles) || {};
-      const desired = Number(qRoles[role] !== undefined ? qRoles[role] : 0);
-
-      // Keep at least 1 harvester if room has 0 carriers; never strip guards while hostiles are present
+      const hasSpawn = Array.isArray(topo.spawns) && topo.spawns.length > 0;
       const hostiles = Number(r.hostiles) || 0;
       const activeCarriers = allCreeps.filter((c) => c.role === 'carrier').length;
-      const minFloor =
-        (role === 'harvester' && activeCarriers === 0) ? 1 :
-        (role === 'guard' && hostiles > 0) ? hostiles + 1 : 0;
+      const activeMiners = allCreeps.filter((c) => c.role === 'static_miner').length;
 
-      const safeKeep = Math.max(desired, minFloor);
+      let desired = Number(qRoles[role] !== undefined ? qRoles[role] : 0);
+      let safeKeep = desired;
+
+      if (role === 'harvester') {
+        // Strict harvester caps:
+        // - Unspawned room: needs up to 3 pioneers
+        // - Spawned room with >= 2 carriers & >= 1 miner (and no downgrade risk): keep 0-1 max
+        // - Spawned room with 1 carrier: keep at most 1
+        // - Spawned room with 0 carriers: keep 2
+        if (!hasSpawn) {
+          desired = Math.max(desired, 3);
+          safeKeep = 3;
+        } else if (activeCarriers >= 2 && activeMiners >= 1 && !r.downgradeRisk) {
+          desired = 0;
+          safeKeep = 1;
+        } else if (activeCarriers >= 1) {
+          desired = r.downgradeRisk ? 1 : 0;
+          safeKeep = 1;
+        } else {
+          desired = Math.max(desired, 2);
+          safeKeep = 2;
+        }
+      } else if (role === 'guard' && hostiles > 0) {
+        safeKeep = Math.max(desired, hostiles + 1);
+      }
 
       if (roleCreeps.length > safeKeep) {
-        // Sort youngest/highest-TTL creeps first so they survive the cross-room trip
         const sorted = roleCreeps
           .slice()
           .sort((a, b) => (b.ttl || 0) - (a.ttl || 0));
         const excess = sorted.slice(0, roleCreeps.length - safeKeep);
         for (const c of excess) {
-          if ((c.ttl || 1500) > 250) {
+          if ((c.ttl || 1500) > 200) {
             surplusCreeps.push({ name: c.name, fromRoom: rn });
           }
         }
       } else if (roleCreeps.length < desired) {
-        const hasSpawn = Array.isArray(topo.spawns) && topo.spawns.length > 0;
-        // Harvesters can go to unspawned rooms; other roles go to rooms with a Spawn or active sites
         if (role === 'harvester' || hasSpawn || (r.constructionSites || 0) > 0) {
           deficitRooms.push({
             roomName: rn,
@@ -74,12 +91,11 @@ function computeMobileRedistribution(rooms, quotas) {
 
     for (const def of deficitRooms) {
       while (def.needed > 0 && surplusCreeps.length > 0) {
-        // Pick closest surplus creep within 6 rooms
         surplusCreeps.sort(
           (a, b) => getLinearDist(a.fromRoom, def.roomName) - getLinearDist(b.fromRoom, def.roomName)
         );
-        const candidate = surplusCreeps;
-        if (!candidate || getLinearDist(candidate.fromRoom, def.roomName) > 6) break;
+        const candidate = surplusCreeps.at(0);
+        if (!candidate || getLinearDist(candidate.fromRoom, def.roomName) > 8) break;
 
         surplusCreeps.shift();
         reassignments[candidate.name] = def.roomName;
@@ -150,7 +166,7 @@ function computeInterRoomCollaboration(telemetry, quotas = null) {
         return b.storageEnergy - a.storageEnergy;
       });
 
-    const bestDonor = eligibleDonors;
+    const bestDonor = eligibleDonors.at(0);
     if (bestDonor && plan[bestDonor.roomName]) {
       plan[bestDonor.roomName].haulRoutes.push({
         targetRoom: rec.roomName,
@@ -165,7 +181,7 @@ function computeInterRoomCollaboration(telemetry, quotas = null) {
       .filter((g) => g !== threat.roomName && getLinearDist(g, threat.roomName) <= 4)
       .sort((a, b) => getLinearDist(a, threat.roomName) - getLinearDist(b, threat.roomName));
 
-    const helper = sortedHelpers;
+    const helper = sortedHelpers.at(0);
     if (helper && plan[helper]) {
       plan[helper].defenseDispatches.push({
         targetRoom: threat.roomName,
