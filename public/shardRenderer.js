@@ -87,9 +87,16 @@ window.ShardRenderer = {
         .filter(([, count]) => Number(count) > 0)
         .map(([role, count]) => `${this.escape(role)} ${Number(count)}`)
         .join(', ') || '—';
+      const creepDetails = (room.creeps || [])
+        .filter((creep) => creep.my)
+        .map((creep) => `${creep.name} (${creep.role}, TTL ${creep.ttl || '?'})`)
+        .join('\n');
       const hostileCount = Array.isArray(room.hostiles)
         ? room.hostiles.length
         : Number(room.hostiles) || 0;
+      const hostileDetails = Array.isArray(room.hostiles)
+        ? room.hostiles.map((creep) => `${creep.name} (${creep.owner || 'unknown'})`).join('\n')
+        : '';
       const resources = Object.entries(room.resources || {})
         .filter(([resource, amount]) => resource !== 'energy' && Number(amount) > 0)
         .sort((a, b) => Number(b[1]) - Number(a[1]))
@@ -147,8 +154,8 @@ window.ShardRenderer = {
         <td>${this.escape(room.owner || (room.reservation ? `Reserved: ${room.reservation}` : 'Unowned'))}${room.rcl ? ` / RCL ${Number(room.rcl)}` : ''}${room.ticksToDowngrade ? `<br><span style="color:var(--muted)">Downgrade ${Number(room.ticksToDowngrade).toLocaleString()}t</span>` : ''}</td>
         <td>${energyAvailable}</td>
         <td>${room.visible ? `${Number(room.storedEnergy || 0).toLocaleString()}<br><span style="color:var(--muted)">Storage ${Number(room.storageEnergy || 0).toLocaleString()} · Terminal ${Number(room.terminalEnergy || 0).toLocaleString()} · Links ${Number(room.linkEnergy || 0).toLocaleString()}</span>` : '—'}</td>
-        <td>${roleSummary}</td>
-        <td style="color:${hostileCount ? 'var(--danger)' : 'var(--muted)'}">${hostileCount}</td>
+        <td title="${this.escape(creepDetails)}">${roleSummary}</td>
+        <td title="${this.escape(hostileDetails)}" style="color:${hostileCount ? 'var(--danger)' : 'var(--muted)'}">${hostileCount}</td>
         <td>${room.visible ? Number(room.constructionSites || 0) : '—'} / ${Number(room.sources || 0)}</td>
         <td>${structureSummary}<br><span style="color:var(--muted)">${resources}${minerals ? `<br>Minerals: ${minerals}` : ''}${terminalResources ? `<br>Terminal: ${terminalResources}` : ''}</span></td>
         <td style="color:${room.visible ? 'var(--ok)' : 'var(--amber)'}">${freshness}</td>
