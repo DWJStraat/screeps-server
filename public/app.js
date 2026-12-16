@@ -59,7 +59,7 @@ window.ScreepsApp = {
       window.ShardRenderer.switchView(route.shardView || 'colonies', false);
     }
     if (route.tabId === 'tab-budgets' && window.BudgetsRenderer) {
-      window.BudgetsRenderer.render(this.latestData || {}, this.getSelectedRoomData());
+      window.BudgetsRenderer.render(this.latestData || {}, this.getSelectedRoomData(), this.selectedRoom);
     }
   },
 
@@ -229,9 +229,6 @@ window.ScreepsApp = {
       if (window.DebugRenderer) {
         window.DebugRenderer.render(data);
       }
-      if (window.BudgetsRenderer) {
-        window.BudgetsRenderer.render(data, this.getSelectedRoomData());
-      }
       if (window.OperationsRenderer) {
         window.OperationsRenderer.render(data);
       }
@@ -304,7 +301,7 @@ if (window.UnitTelemetry) {
 window.UnitTelemetry.renderUnitTable(r);
 }
 if (window.BudgetsRenderer) {
-window.BudgetsRenderer.render(data, r);
+window.BudgetsRenderer.render(data, r, this.selectedRoom);
 }
 if (window.ExpansionRenderer) {
 window.ExpansionRenderer.render(data);

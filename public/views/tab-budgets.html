@@ -1,29 +1,30 @@
 <div class="eta-strip">
   <div class="eta-card">
-    <span class="kpi-label">SECTOR ENERGY CAPACITY</span>
+    <span class="kpi-label">ROOM ENERGY CAPACITY</span>
     <div class="eta-main" id="budget-room-cap">—</div>
-    <div class="eta-sub">Maximum energy available per spawn in active sector</div>
+    <div class="eta-sub">Maximum energy available to spawns in the selected room</div>
   </div>
   <div class="eta-card">
-    <span class="kpi-label">ACTIVE ROLE CAPS</span>
+    <span class="kpi-label">SELECTED ROOM CAPS</span>
     <div class="eta-main" id="budget-active-count" style="color:var(--cyan)">0 CAPPED</div>
-    <div class="eta-sub">Roles with custom Memory.roleEnergyCaps overrides</div>
+    <div class="eta-sub">Roles currently using a shared or room-specific cap</div>
   </div>
   <div class="eta-card">
     <span class="kpi-label">UNCAPPED BEHAVIOR</span>
     <div class="eta-main" style="color:var(--ok)">AUTO-SCALE</div>
-    <div class="eta-sub">Set to 0 or click Uncap to use full room energy</div>
+    <div class="eta-sub">Room cap 0 uses automatic sizing; INHERIT restores its shared cap</div>
   </div>
 </div>
 
 <div class="panel">
   <div class="panel-header">
-    <span>Maximum Energy Spent Per Unit Type (Memory.roleEnergyCaps)</span>
+    <span>UNIT ENERGY CAPS // ROOM <strong id="budget-room-name" style="color:var(--cyan)">—</strong></span>
     <div style="display:flex; gap:8px;">
-      <button class="btn btn-ok" onclick="BudgetsRenderer.applyAll()">APPLY ALL CAPS</button>
-      <button class="btn btn-amber" onclick="BudgetsRenderer.resetAll()">UNCAP ALL (DEFAULT)</button>
+      <button class="btn btn-ok" onclick="BudgetsRenderer.applyAll()">APPLY ROOM CAPS</button>
+      <button class="btn btn-amber" onclick="BudgetsRenderer.resetAll()">INHERIT ALL SHARED</button>
     </div>
   </div>
 
+  <div class="eta-sub" style="padding:10px 0;">Sliders apply only to the selected room. Set a value and choose SET ROOM CAP; 0 forces automatic sizing.</div>
   <div id="role-budgets-grid" class="controls-grid"></div>
 </div>

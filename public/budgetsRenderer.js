@@ -1,6 +1,10 @@
 window.BudgetsRenderer = {
-  syncedOnce: false,
+  activeRoom: null,
   localCaps: {},
+  roomOverrides: {},
+  sharedCaps: {},
+  lastServerSignature: null,
+  hasPendingEdits: false,
 
   ROLES: Array.of(
     { key: 'static_miner', label: 'STATIC MINER', desc: 'Default cap: 600E (5W 1C 1M saturates 3000E source)', pattern: Array.of('work', 'work', 'carry', 'move'), defaultCap: 600 },
@@ -81,7 +85,7 @@ window.BudgetsRenderer = {
     return `${tokens.join(' ')} (${spent}E)`;
   },
 
-  render(data, roomData) {
+  render(data, roomData, roomName) {
     const roomMaxCap = (roomData && roomData.energyCapacity) || 550;
 
     const roomCapEl = document.getElementById('budget-room-cap');
@@ -89,11 +93,38 @@ window.BudgetsRenderer = {
       roomCapEl.textContent = `${roomMaxCap.toLocaleString()} ENERGY`;
     }
 
-    if (data && data.roleEnergyCaps && !this.syncedOnce) {
-      this.syncedOnce = true;
-      this.localCaps = Object.assign({}, data.roleEnergyCaps);
-      this.buildGrid(roomMaxCap);
+    const roomNameEl = document.getElementById('budget-room-name');
+    if (roomNameEl) {
+      roomNameEl.textContent = roomName || 'SELECT A ROOM';
     }
+
+    const sharedCaps = Object.assign({}, (data && data.roleEnergyCaps) || {});
+    const roomOverrides = Object.assign(
+      {},
+      ((data && data.roomRoleEnergyCaps) || {})[roomName] || {}
+    );
+    const serverSignature = JSON.stringify({ sharedCaps, roomOverrides });
+    const serverMatchesLocal = (
+      JSON.stringify(roomOverrides) === JSON.stringify(this.roomOverrides) &&
+      JSON.stringify(sharedCaps) === JSON.stringify(this.sharedCaps)
+    );
+    const roomChanged = roomName !== this.activeRoom;
+    if (roomChanged || (!this.hasPendingEdits && serverSignature !== this.lastServerSignature) ||
+        (this.hasPendingEdits && serverMatchesLocal)) {
+      this.activeRoom = roomName || null;
+      this.sharedCaps = sharedCaps;
+      this.roomOverrides = roomOverrides;
+      this.localCaps = {};
+      this.ROLES.forEach((role) => {
+        const hasRoomOverride = Object.prototype.hasOwnProperty.call(this.roomOverrides, role.key);
+        this.localCaps[role.key] = Number(
+          hasRoomOverride ? this.roomOverrides[role.key] : this.sharedCaps[role.key]
+        ) || 0;
+      });
+      this.buildGrid(roomMaxCap);
+      this.hasPendingEdits = false;
+    }
+    this.lastServerSignature = serverSignature;
 
     const activeCount = Object.values(this.localCaps).filter((v) => Number(v) > 0).length;
     const activeEl = document.getElementById('budget-active-count');
@@ -111,19 +142,26 @@ window.BudgetsRenderer = {
     const grid = document.getElementById('role-budgets-grid');
     if (!grid) return;
 
-    const sliderCeiling = Math.max(1500, roomMaxCap);
+    const largestCap = Object.values(this.localCaps).reduce((max, value) => {
+      const cap = Number(value);
+      return Number.isFinite(cap) ? Math.max(max, cap) : max;
+    }, 0);
+    const sliderCeiling = Math.max(1500, roomMaxCap, largestCap);
 
     grid.innerHTML = this.ROLES.map((r) => {
       const currentVal = Number(this.localCaps[r.key]) || 0;
-      const isCapped = currentVal > 0;
-      const displayVal = isCapped ? `${currentVal} E` : 'UNCAPPED (AUTO)';
+      const hasRoomOverride = Object.prototype.hasOwnProperty.call(this.roomOverrides, r.key);
+      const displayVal = hasRoomOverride
+        ? (currentVal > 0 ? `ROOM: ${currentVal} E` : 'ROOM: AUTO')
+        : (currentVal > 0 ? `SHARED: ${currentVal} E` : 'AUTO');
+      const accentColor = hasRoomOverride ? 'var(--amber)' : 'var(--cyan)';
       const preview = this.previewBodySummary(r, currentVal, roomMaxCap);
 
       return `
-        <div class="control-box" style="border-left: 3px solid ${isCapped ? 'var(--amber)' : 'var(--cyan)'};">
+        <div class="control-box" style="border-left: 3px solid ${accentColor};">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
             <strong style="color:var(--text)">${r.label}</strong>
-            <span id="budget-label-${r.key}" style="color:${isCapped ? 'var(--amber)' : 'var(--ok)'}; font-weight:bold; font-size:12px;">
+            <span id="budget-label-${r.key}" style="color:${accentColor}; font-weight:bold; font-size:12px;">
               ${displayVal}
             </span>
           </div>
@@ -134,8 +172,8 @@ window.BudgetsRenderer = {
             <input type="number" id="budget-num-${r.key}" min="0" max="15000" step="50" value="${currentVal}"
                    oninput="BudgetsRenderer.onInputChange('${r.key}', this.value, ${roomMaxCap})"
                    style="max-width:110px;" />
-            <button class="btn btn-ok" onclick="BudgetsRenderer.applySingle('${r.key}')">SET CAP</button>
-            <button class="btn btn-cyan" onclick="BudgetsRenderer.clearSingle('${r.key}', ${roomMaxCap})">UNCAP</button>
+            <button class="btn btn-ok" onclick="BudgetsRenderer.applySingle('${r.key}')">SET ROOM CAP</button>
+            <button class="btn btn-cyan" onclick="BudgetsRenderer.clearSingle('${r.key}', ${roomMaxCap})">INHERIT</button>
           </div>
           <div id="budget-preview-${r.key}" style="margin-top:8px; font-size:11px; color:var(--cyan);">
             Body Preview: ${preview}
@@ -146,8 +184,10 @@ window.BudgetsRenderer = {
   },
 
   onInputChange(roleKey, rawVal, roomMaxCap) {
-    const val = Math.max(0, Math.floor(Number(rawVal) || 0));
+    const val = Math.min(15000, Math.max(0, Math.floor(Number(rawVal) || 0)));
     this.localCaps[roleKey] = val;
+    this.roomOverrides[roleKey] = val;
+    this.hasPendingEdits = true;
 
     const slider = document.getElementById('budget-slider-' + roleKey);
     const num = document.getElementById('budget-num-' + roleKey);
@@ -159,8 +199,8 @@ window.BudgetsRenderer = {
 
     const isCapped = val > 0;
     if (label) {
-      label.textContent = isCapped ? `${val} E` : 'UNCAPPED (AUTO)';
-      label.style.color = isCapped ? 'var(--amber)' : 'var(--ok)';
+      label.textContent = isCapped ? `ROOM: ${val} E` : 'ROOM: AUTO';
+      label.style.color = 'var(--amber)';
     }
 
     const roleObj = this.ROLES.find((r) => r.key === roleKey);
@@ -170,41 +210,63 @@ window.BudgetsRenderer = {
   },
 
   applySingle(roleKey) {
-    const val = Math.max(0, Math.floor(Number(this.localCaps[roleKey]) || 0));
-    if (!window.ScreepsControls) return;
-
-    if (val > 0) {
-      window.ScreepsControls.sendCmd(`Memory.roleEnergyCaps = Memory.roleEnergyCaps || {}; Memory.roleEnergyCaps['${roleKey}'] = ${val};`);
-    } else {
-      window.ScreepsControls.sendCmd(`if (Memory.roleEnergyCaps) { delete Memory.roleEnergyCaps['${roleKey}']; }`);
-    }
+    const val = Math.min(15000, Math.max(0, Math.floor(Number(this.localCaps[roleKey]) || 0)));
+    const roomName = this.activeRoom;
+    if (!window.ScreepsControls || !roomName) return;
+    this.roomOverrides[roleKey] = val;
+    this.hasPendingEdits = true;
+    window.ScreepsControls.sendCmd(
+      `Memory.roomRoleEnergyCaps = Memory.roomRoleEnergyCaps || {}; ` +
+      `Memory.roomRoleEnergyCaps[${JSON.stringify(roomName)}] = Memory.roomRoleEnergyCaps[${JSON.stringify(roomName)}] || {}; ` +
+      `Memory.roomRoleEnergyCaps[${JSON.stringify(roomName)}][${JSON.stringify(roleKey)}] = ${val};`
+    );
   },
 
   clearSingle(roleKey, roomMaxCap) {
-    this.onInputChange(roleKey, 0, roomMaxCap);
+    const roomName = this.activeRoom;
+    if (!roomName) return;
+    delete this.roomOverrides[roleKey];
+    this.localCaps[roleKey] = Number(this.sharedCaps[roleKey]) || 0;
+    this.hasPendingEdits = true;
+    this.buildGrid(roomMaxCap);
     if (window.ScreepsControls) {
-      window.ScreepsControls.sendCmd(`if (Memory.roleEnergyCaps) { delete Memory.roleEnergyCaps['${roleKey}']; }`);
+      window.ScreepsControls.sendCmd(
+        `if (Memory.roomRoleEnergyCaps && Memory.roomRoleEnergyCaps[${JSON.stringify(roomName)}]) { ` +
+        `delete Memory.roomRoleEnergyCaps[${JSON.stringify(roomName)}][${JSON.stringify(roleKey)}]; ` +
+        `if (Object.keys(Memory.roomRoleEnergyCaps[${JSON.stringify(roomName)}]).length === 0) ` +
+        `delete Memory.roomRoleEnergyCaps[${JSON.stringify(roomName)}]; }`
+      );
     }
   },
 
   applyAll() {
     const cleanCaps = {};
-    Object.keys(this.localCaps).forEach((k) => {
-      const val = Math.max(0, Math.floor(Number(this.localCaps[k]) || 0));
-      if (val > 0) cleanCaps[k] = val;
+    this.ROLES.forEach(({ key: k }) => {
+      const val = Math.min(15000, Math.max(0, Math.floor(Number(this.localCaps[k]) || 0)));
+      cleanCaps[k] = val;
     });
-    if (window.ScreepsControls) {
-      window.ScreepsControls.sendCmd(`Memory.roleEnergyCaps = ${JSON.stringify(cleanCaps)};`);
-    }
+    const roomName = this.activeRoom;
+    if (!window.ScreepsControls || !roomName) return;
+    this.roomOverrides = cleanCaps;
+    this.hasPendingEdits = true;
+    window.ScreepsControls.sendCmd(
+      `Memory.roomRoleEnergyCaps = Memory.roomRoleEnergyCaps || {}; ` +
+      `Memory.roomRoleEnergyCaps[${JSON.stringify(roomName)}] = ${JSON.stringify(cleanCaps)};`
+    );
   },
 
   resetAll() {
-    this.localCaps = {};
-    this.syncedOnce = false;
+    this.roomOverrides = {};
+    this.localCaps = Object.assign({}, this.sharedCaps);
+    this.hasPendingEdits = true;
     const roomData = window.ScreepsApp ? window.ScreepsApp.getSelectedRoomData() : null;
     this.buildGrid((roomData && roomData.energyCapacity) || 550);
-    if (window.ScreepsControls) {
-      window.ScreepsControls.sendCmd('delete Memory.roleEnergyCaps;');
+    const roomName = this.activeRoom;
+    if (window.ScreepsControls && roomName) {
+      window.ScreepsControls.sendCmd(
+        `if (Memory.roomRoleEnergyCaps) { delete Memory.roomRoleEnergyCaps[${JSON.stringify(roomName)}]; ` +
+        `if (Object.keys(Memory.roomRoleEnergyCaps).length === 0) delete Memory.roomRoleEnergyCaps; }`
+      );
     }
   }
 };

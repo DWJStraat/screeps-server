@@ -135,6 +135,7 @@ class TelemetryProcessor {
             if (!parsed.roomIntel && prev.roomIntel) parsed.roomIntel = prev.roomIntel;
             if (!parsed.opsPriorities && prev.opsPriorities) parsed.opsPriorities = prev.opsPriorities;
             if (!parsed.roleEnergyCaps && prev.roleEnergyCaps) parsed.roleEnergyCaps = prev.roleEnergyCaps;
+            if (!parsed.roomRoleEnergyCaps && prev.roomRoleEnergyCaps) parsed.roomRoleEnergyCaps = prev.roomRoleEnergyCaps;
             if (!parsed.goalPopulace && prev.goalPopulace) parsed.goalPopulace = prev.goalPopulace;
         }
 

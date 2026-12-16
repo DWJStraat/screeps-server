@@ -36,9 +36,21 @@ function computeGlobalOrders(telemetry) {
   if (roomNames.length === 0) return [];
 
   const caps = telemetry.roleEnergyCaps || {};
+  const roomCaps = telemetry.roomRoleEnergyCaps || {};
   const remoteMines = telemetry.remoteMines || {};
   const roomIntel = telemetry.roomIntel || {};
   const orders = [];
+
+  const getRoleEnergyCap = (role, roomName) => {
+    const localCaps = roomCaps[roomName];
+    if (localCaps && Object.prototype.hasOwnProperty.call(localCaps, role)) {
+      const localCap = Number(localCaps[role]);
+      return Number.isFinite(localCap) && localCap > 0 ? localCap : 0;
+    }
+
+    const sharedCap = Number(caps[role]);
+    return Number.isFinite(sharedCap) && sharedCap > 0 ? sharedCap : 0;
+  };
 
   // Identify capable producer colonies (must have a Spawn and >= 550 energy capacity)
   const producers = roomNames
@@ -59,9 +71,12 @@ function computeGlobalOrders(telemetry) {
 
   if (producers.length === 0) return [];
 
-  const pickBestProducer = (targetRoom, minEnergy, maxDist = 8) => {
+  const pickBestProducer = (targetRoom, minEnergy, maxDist = 8, role) => {
     const eligible = producers
-      .filter((p) => p.energyCapacity >= minEnergy && (!targetRoom || getLinearDist(p.roomName, targetRoom) <= maxDist))
+      .filter((p) =>
+        p.energyCapacity >= (getRoleEnergyCap(role, p.roomName) || minEnergy) &&
+        (!targetRoom || getLinearDist(p.roomName, targetRoom) <= maxDist)
+      )
       .sort((a, b) => {
         // 1. Prefer idle spawns
         if (a.hasFreeSpawn !== b.hasFreeSpawn) return a.hasFreeSpawn ? -1 : 1;
@@ -79,13 +94,14 @@ function computeGlobalOrders(telemetry) {
   };
 
   const enqueue = (role, targetRoom, minEnergy, priority, maxDist = 8) => {
-    const producer = pickBestProducer(targetRoom, minEnergy, maxDist);
+    const producer = pickBestProducer(targetRoom, minEnergy, maxDist, role);
     if (!producer) return;
+    const roleCap = getRoleEnergyCap(role, producer.roomName);
     orders.push({
       id: `${role}:${targetRoom || 'GLOBAL'}:${orders.length}`,
       role,
       targetRoom: targetRoom || '',
-      minEnergy,
+      minEnergy: roleCap || minEnergy,
       assignedRoom: producer.roomName,
       priority
     });
@@ -98,7 +114,7 @@ function computeGlobalOrders(telemetry) {
     if (!hasSpawn) {
       const liveConquer = countLiveGlobalRole(rooms, 'conquer', telemetry.conquerRoom);
       for (let i = liveConquer; i < 2; i++) {
-        enqueue('conquer', telemetry.conquerRoom, Number(caps.conquer) || 650, 1, 10);
+        enqueue('conquer', telemetry.conquerRoom, 650, 1, 10);
       }
     }
   }
@@ -111,17 +127,17 @@ function computeGlobalOrders(telemetry) {
     if (desiredPioneers > 0) {
       const livePioneers = countLiveGlobalRole(rooms, 'harvester', rn);
       for (let i = livePioneers; i < desiredPioneers; i++) {
-        enqueue('harvester', rn, Number(caps.harvester) || 600, 2, 8);
+        enqueue('harvester', rn, 600, 2, 8);
       }
     }
   }
 
   // 2. Military & Raid Orders (outsourced to highest-capacity military foundries)
   const militarySpecs = [
-    { role: 'tank', target: telemetry.drainRoom || telemetry.attackRoom, count: telemetry.drainRoom ? 2 : 0, minE: Number(caps.tank) || 750 },
-    { role: 'attacker', target: telemetry.attackRoom, count: telemetry.attackRoom ? 3 : 0, minE: Number(caps.attacker) || 550 },
-    { role: 'hunter', target: telemetry.attackRoom, count: 0, minE: Number(caps.hunter) || 400 },
-    { role: 'thief', target: telemetry.stealRoom, count: telemetry.stealRoom ? 2 : 0, minE: Number(caps.thief) || 400 }
+    { role: 'tank', target: telemetry.drainRoom || telemetry.attackRoom, count: telemetry.drainRoom ? 2 : 0, minE: 750 },
+    { role: 'attacker', target: telemetry.attackRoom, count: telemetry.attackRoom ? 3 : 0, minE: 550 },
+    { role: 'hunter', target: telemetry.attackRoom, count: 0, minE: 400 },
+    { role: 'thief', target: telemetry.stealRoom, count: telemetry.stealRoom ? 2 : 0, minE: 400 }
   ];
 
   for (const spec of militarySpecs) {
@@ -159,13 +175,13 @@ function computeGlobalOrders(telemetry) {
     const liveReservers = countLiveGlobalRole(rooms, 'reserver', remoteRoom);
 
     for (let i = liveRMiners; i < rSources; i++) {
-      enqueue('remote_miner', remoteRoom, Number(caps.remote_miner) || 700, 5, 6);
+      enqueue('remote_miner', remoteRoom, 700, 5, 6);
     }
     for (let i = liveRCarriers; i < rSources * 2; i++) {
-      enqueue('remote_carrier', remoteRoom, Number(caps.remote_carrier) || 800, 5, 6);
+      enqueue('remote_carrier', remoteRoom, 800, 5, 6);
     }
     if (cfg.reserve !== false && liveReservers < 1) {
-      enqueue('reserver', remoteRoom, Number(caps.reserver) || 650, 6, 6);
+      enqueue('reserver', remoteRoom, 650, 6, 6);
     }
   }
 

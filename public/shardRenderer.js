@@ -56,8 +56,36 @@ window.ShardRenderer = {
   render(data) {
     if (!data) return;
 
-    const telemetryRooms = data.shardRooms || {};
     const ownedRooms = data.rooms || {};
+    const shardRooms = data.shardRooms || {};
+    const telemetryRooms = Object.keys(shardRooms).length > 0
+      ? shardRooms
+      : Object.fromEntries(Object.entries(ownedRooms).map(([roomName, room]) => {
+        const topology = room.topology || {};
+        const sumEnergy = (structures) => Array.isArray(structures)
+          ? structures.reduce((sum, structure) => sum + (Number(structure.energy) || 0), 0)
+          : 0;
+        const storageEnergy = Number(room.storage && room.storage.energy) || 0;
+        const terminalEnergy = Number(room.terminal && room.terminal.energy) || 0;
+        const linkEnergy = sumEnergy(topology.links);
+        const storedEnergy = storageEnergy + terminalEnergy + linkEnergy +
+          sumEnergy(topology.containers) + sumEnergy(topology.spawns) + sumEnergy(topology.towers);
+
+        return [roomName, Object.assign({}, room, {
+          owned: true,
+          visible: true,
+          storageEnergy,
+          terminalEnergy,
+          linkEnergy,
+          storedEnergy,
+          creepsByRole: room.creepsCount || {},
+          structureCounts: Object.assign({}, room.structureCounts, {
+            terminal: room.terminal ? 1 : 0
+          }),
+          sources: (topology.sources || []).length
+        })];
+      }));
+
     const roomNames = Object.keys(telemetryRooms)
       .filter((roomName) => (telemetryRooms[roomName] || {}).owned || ownedRooms[roomName])
       .sort((a, b) => a.localeCompare(b));
@@ -250,9 +278,19 @@ window.ShardRenderer = {
     const amountInput = document.getElementById('shard-resource-amount');
     const resource = resourceInput ? resourceInput.value.trim() : '';
     const amount = amountInput ? Math.floor(Number(amountInput.value)) : 0;
-    const rooms = window.ScreepsApp && window.ScreepsApp.latestData
-      ? window.ScreepsApp.latestData.shardRooms || {}
+    const data = window.ScreepsApp && window.ScreepsApp.latestData
+      ? window.ScreepsApp.latestData
       : {};
+    const shardRooms = data.shardRooms || {};
+    const ownedRooms = data.rooms || {};
+    const hasOwnedTerminal = (roomName) => {
+      const room = shardRooms[roomName] || ownedRooms[roomName];
+      return Boolean(
+        room &&
+        (room.owned || ownedRooms[roomName]) &&
+        ((room.structureCounts && room.structureCounts.terminal) || room.terminal)
+      );
+    };
 
     if (!this.validRoom(from) || !this.validRoom(to) || from === to ||
         !/^[A-Za-z][A-Za-z0-9_]{0,20}$/.test(resource) ||
@@ -260,8 +298,7 @@ window.ShardRenderer = {
       this.setStatus('Enter valid rooms, a resource type, and a positive whole amount', true);
       return;
     }
-    if (!rooms[from] || !rooms[from].owned || !(rooms[from].structureCounts || {}).terminal ||
-        !rooms[to] || !rooms[to].owned || !(rooms[to].structureCounts || {}).terminal) {
+    if (!hasOwnedTerminal(from) || !hasOwnedTerminal(to)) {
       this.setStatus('Both rooms must be owned and have a visible terminal', true);
       return;
     }
