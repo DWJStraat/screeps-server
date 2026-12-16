@@ -13,4 +13,4 @@ services:
       - .env
     volumes:
       # Mount persistent data directory for telemetry terrain caching
-      - ./data:/app/data
+      - ./data:/app/data  

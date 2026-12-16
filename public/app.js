@@ -3,25 +3,70 @@ window.ScreepsApp = {
   latestData: null,
   latestRoomsData: {},
   prevSample: null,
+  tabPaths: {
+    'tab-pid': '/pipeline',
+    'tab-spawner': '/spawner',
+    'tab-units': '/units',
+    'tab-budgets': '/budgets',
+    'tab-controls': '/controls',
+    'tab-shard': '/shard',
+    'tab-debug': '/debug'
+  },
+  routes: {
+    '/pipeline': { tabId: 'tab-pid' },
+    '/spawner': { tabId: 'tab-spawner' },
+    '/units': { tabId: 'tab-units' },
+    '/budgets': { tabId: 'tab-budgets' },
+    '/controls': { tabId: 'tab-controls' },
+    '/shard': { tabId: 'tab-shard', shardView: 'colonies' },
+    '/shard/colonies': { tabId: 'tab-shard', shardView: 'colonies' },
+    '/shard/outposts': { tabId: 'tab-shard', shardView: 'outposts' },
+    '/shard/prospects': { tabId: 'tab-shard', shardView: 'prospects' },
+    '/shard/hostiles': { tabId: 'tab-shard', shardView: 'hostiles' },
+    '/debug': { tabId: 'tab-debug' }
+  },
 
   getSelectedRoomData() {
     return this.latestRoomsData[this.selectedRoom] || null;
   },
 
   switchTab(tabId) {
+    const path = this.tabPaths[tabId];
+    if (path) this.navigate(path);
+  },
+
+  switchShardView(viewName) {
+    const path = `/shard/${viewName}`;
+    if (this.routes[path]) this.navigate(path);
+  },
+
+  navigate(path, replace = false) {
+    if (!Object.prototype.hasOwnProperty.call(this.routes, path)) path = '/shard';
+    const route = this.routes[path];
+    if (window.location.pathname !== path) {
+      const method = replace ? 'replaceState' : 'pushState';
+      window.history[method]({}, '', path);
+    }
+
     document.querySelectorAll('.tab-pane').forEach((pane) => pane.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tabId);
+      btn.classList.toggle('active', btn.dataset.tab === route.tabId);
     });
-    const target = document.getElementById(tabId);
+    const target = document.getElementById(route.tabId);
     if (target) target.classList.add('active');
 
-    if (tabId === 'tab-budgets' && window.BudgetsRenderer) {
+    if (route.tabId === 'tab-shard' && window.ShardRenderer) {
+      window.ShardRenderer.switchView(route.shardView || 'colonies', false);
+    }
+    if (route.tabId === 'tab-budgets' && window.BudgetsRenderer) {
       window.BudgetsRenderer.render(this.latestData || {}, this.getSelectedRoomData());
     }
-    if (tabId === 'tab-operations' && window.OperationsRenderer) {
-      window.OperationsRenderer.render(this.latestData || {});
-    }
+  },
+
+  restoreRoute() {
+    let path = window.location.pathname;
+    if (path === '/') path = '/shard';
+    this.navigate(path, true);
   },
 
   formatDuration(seconds) {
@@ -276,6 +321,8 @@ async start() {
 if (window.ViewLoader) {
 await window.ViewLoader.loadAll();
 }
+window.addEventListener('popstate', () => this.restoreRoute());
+this.restoreRoute();
 if (window.BudgetsRenderer) {
 window.BudgetsRenderer.render({}, null);
 }

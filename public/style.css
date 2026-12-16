@@ -93,6 +93,20 @@ body {
   border-color: var(--cyan);
   border-bottom: 3px solid var(--cyan);
 }
+.shard-home-link {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 8px 12px;
+  color: var(--ok);
+  border: 1px solid var(--ok);
+  background: rgba(0, 230, 118, 0.06);
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  text-decoration: none;
+}
+.shard-home-link:hover { color: var(--text); background: rgba(0, 230, 118, 0.15); }
 .tab-pane { display: none; }
 .tab-pane.active { display: block; }
 
@@ -239,4 +253,294 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
   font-size: 11px;
   background: #1e2736;
   border: 1px solid #303f56;
+}
+
+/* Shard-wide PLC control room */
+.shard-console { display: grid; gap: 12px; }
+.shard-command-deck {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 85% 15%, rgba(0, 229, 255, 0.08), transparent 34%),
+    var(--panel);
+}
+.shard-readouts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.shard-readouts-secondary { margin-bottom: 12px; }
+.shard-readout {
+  min-width: 0;
+  padding: 10px 12px;
+  background: rgba(5, 10, 17, 0.7);
+  border: 1px solid var(--border);
+  border-top: 2px solid #36506b;
+}
+.shard-readout > span, .shard-readout > small {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.6px;
+}
+.shard-readout strong {
+  display: block;
+  margin: 4px 0;
+  color: var(--cyan);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.shard-readout small { font-size: 10px; }
+.shard-bus {
+  height: 3px;
+  margin-top: 12px;
+  background: linear-gradient(90deg, transparent, #1d3545 8%, var(--cyan) 50%, #1d3545 92%, transparent);
+  opacity: 0.75;
+}
+.shard-bus span {
+  display: block;
+  width: 24px;
+  height: 3px;
+  margin-left: 15%;
+  background: #fff;
+  box-shadow: 0 0 12px 3px var(--cyan);
+  animation: shard-bus-pulse 4s linear infinite;
+}
+@keyframes shard-bus-pulse { to { margin-left: 95%; } }
+.shard-live-status, .shard-panel-note {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  text-align: right;
+}
+.status-live { color: var(--ok); }
+.status-warn { color: var(--amber); }
+.shard-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.shard-subtab-btn {
+  padding: 8px 12px;
+  color: var(--muted);
+  background: #0e141d;
+  border: 1px solid var(--border);
+  font: bold 10px "Consolas", "Courier New", monospace;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+.shard-subtab-btn:hover, .shard-subtab-btn.active {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  background: #12202c;
+}
+.shard-subview { display: none; }
+.shard-subview.active { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.shard-subview[hidden] { display: none !important; }
+.shard-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 10px;
+}
+.shard-room-card, .shard-intel-card {
+  min-width: 0;
+  padding: 13px;
+  background:
+    linear-gradient(135deg, rgba(0, 229, 255, 0.035), transparent 52%),
+    #0d131c;
+  border: 1px solid #263648;
+  border-left: 3px solid var(--cyan);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.2);
+}
+.shard-room-card.is-stale { border-left-color: var(--amber); }
+.shard-hostile-card { border-left-color: var(--danger); }
+.shard-room-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.shard-node-label {
+  display: block;
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.6px;
+}
+.shard-room-card h3, .shard-intel-card h3 {
+  margin: 3px 0 0;
+  color: var(--text);
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+.shard-led {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--ok);
+  font-size: 9px;
+  font-weight: bold;
+}
+.shard-led::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  content: "";
+}
+.led-stale { color: var(--amber); }
+.led-alert { color: var(--danger); }
+.shard-energy-readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 8px;
+}
+.shard-energy-readout > div > span, .shard-metric-grid > div > span {
+  display: block;
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.5px;
+}
+.shard-energy-readout strong {
+  color: var(--cyan);
+  font-size: 16px;
+}
+.shard-energy-readout small { color: var(--muted); font-size: 11px; }
+.shard-energy-percent { color: var(--text); font-size: 12px; }
+.shard-energy-track {
+  height: 6px;
+  margin: 7px 0 11px;
+  overflow: hidden;
+  background: #202a37;
+  border: 1px solid #29374a;
+}
+.shard-energy-track span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #008da3, var(--cyan));
+  box-shadow: 0 0 9px rgba(0, 229, 255, 0.7);
+}
+.shard-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.shard-metric-grid > div {
+  min-width: 0;
+  padding: 7px;
+  background: rgba(18, 27, 39, 0.8);
+  border: 1px solid #202c3b;
+}
+.shard-metric-grid b {
+  display: block;
+  margin-top: 3px;
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.shard-metric-grid small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+.shard-role-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 24px;
+  margin-top: 9px;
+}
+.shard-role-strip span {
+  padding: 3px 6px;
+  color: #a9bacd;
+  background: #151f2c;
+  border: 1px solid #263648;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+.shard-role-strip b { color: var(--cyan); }
+.shard-room-card-foot, .shard-intel-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid #202c3b;
+  color: var(--muted);
+  font-size: 9px;
+}
+.shard-room-card-foot > div, .shard-action-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.shard-room-card-foot .btn, .shard-intel-foot .btn {
+  padding: 4px 7px;
+  font-size: 9px;
+}
+.shard-empty {
+  grid-column: 1 / -1;
+  padding: 22px 12px;
+  color: var(--muted);
+  border: 1px dashed #334357;
+  text-align: center;
+}
+.shard-ok { color: var(--ok) !important; }
+.shard-danger { color: var(--danger) !important; }
+.shard-warning { color: var(--amber); font-size: 9px; font-weight: bold; }
+.shard-muted, .shard-hint {
+  color: var(--muted);
+  font-size: 10px;
+}
+.shard-inline-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px;
+  background: var(--panel-alt);
+  border: 1px solid #202a38;
+}
+.shard-inline-control label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: bold;
+}
+.shard-inline-control input { max-width: 190px; }
+.shard-inline-control input[type="number"] { max-width: 90px; }
+.shard-dispatch-panel { margin-top: 12px; }
+.shard-wide-control { grid-column: 1 / -1; }
+.shard-command-status { margin-top: 10px; color: var(--muted); }
+.shard-hint { display: block; margin-top: 6px; line-height: 1.5; }
+.shard-button-stack { display: flex; flex-direction: column; gap: 7px; }
+.shard-button-stack .btn { text-align: left; }
+.shard-subview .control-box { min-width: 0; }
+.shard-subview .input-row input[type="number"] {
+  min-width: 70px;
+  padding: 6px 8px;
+  color: var(--text);
+  background: #0c1017;
+  border: 1px solid var(--border);
+  font-family: inherit;
+}
+@media (max-width: 760px) {
+  .shard-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shard-subnav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shard-subtab-btn { padding: 8px 5px; }
+  .shard-live-status, .shard-panel-note { max-width: 48%; }
+}
+@media (max-width: 420px) {
+  .shard-readouts { grid-template-columns: 1fr 1fr; }
+  .shard-metric-grid { grid-template-columns: 1fr; }
+  .shard-intel-foot { align-items: flex-start; }
 }

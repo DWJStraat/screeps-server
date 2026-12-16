@@ -1,77 +1,204 @@
-<div class="panel">
-  <div class="panel-header">
-    <span>Shard-Wide Room Monitor</span>
-    <span id="shard-room-status" style="color:var(--muted)">WAITING FOR SHARD INTEL</span>
+<div class="shard-console">
+  <div class="panel shard-command-deck">
+    <div class="panel-header">
+      <span>Shard Operations Control // PLC-01</span>
+      <span id="shard-room-status" class="shard-live-status">WAITING FOR SHARD INTEL</span>
+    </div>
+    <div class="shard-readouts">
+      <div class="shard-readout"><span>COLONIES</span><strong id="shard-owned-count">—</strong></div>
+      <div class="shard-readout"><span>STORED ENERGY</span><strong id="shard-energy-total">—</strong></div>
+      <div class="shard-readout"><span>COLONY CREEPS</span><strong id="shard-creep-total">—</strong></div>
+      <div class="shard-readout"><span>HOSTILE TARGETS</span><strong id="shard-hostile-total">—</strong></div>
+    </div>
+    <div class="shard-bus" aria-hidden="true"><span></span></div>
   </div>
-  <div style="overflow-x:auto;">
-    <table>
-      <thead>
-        <tr>
-          <th>Room</th>
-          <th>Owner / RCL</th>
-          <th>Energy Available</th>
-          <th>Stored Energy</th>
-          <th>Creeps</th>
-          <th>Enemies</th>
-          <th>Sites / Sources</th>
-          <th>Structures / Resources</th>
-          <th>Intel</th>
-          <th>Route</th>
-        </tr>
-      </thead>
-      <tbody id="shard-room-tbody">
-        <tr><td colspan="10" style="color:var(--muted); text-align:center;">Waiting for room telemetry...</td></tr>
-      </tbody>
-    </table>
-  </div>
-</div>
 
-<div class="panel" style="margin-top:12px;">
-  <div class="panel-header"><span>Manual Cross-Room Dispatch</span></div>
-  <div class="controls-grid">
-    <div class="control-box">
-      <label>ENERGY HAUL (WORKS WITHOUT TERMINALS)</label>
-      <div class="input-row">
-        <input id="shard-energy-from" placeholder="Donor room" />
-        <input id="shard-energy-to" placeholder="Recipient room" />
-        <input id="shard-energy-count" type="number" min="1" max="5" value="1" title="Haulers" />
-        <button class="btn btn-cyan" onclick="ShardRenderer.dispatchEnergy()">DISPATCH</button>
-        <button class="btn btn-amber" onclick="ShardRenderer.cancelEnergy()">CANCEL</button>
+  <div class="shard-subnav" role="tablist" aria-label="Shard monitor sections">
+    <button class="shard-subtab-btn active" role="tab" aria-selected="true" data-view="colonies" onclick="ShardRenderer.switchView('colonies')">COLONY NETWORK</button>
+    <button class="shard-subtab-btn" role="tab" aria-selected="false" data-view="outposts" onclick="ShardRenderer.switchView('outposts')">MINING OUTPOSTS</button>
+    <button class="shard-subtab-btn" role="tab" aria-selected="false" data-view="prospects" onclick="ShardRenderer.switchView('prospects')">COLONIZATION PROSPECTS</button>
+    <button class="shard-subtab-btn" role="tab" aria-selected="false" data-view="hostiles" onclick="ShardRenderer.switchView('hostiles')">HOSTILE TARGETS</button>
+  </div>
+
+  <section class="shard-subview active" id="shard-view-colonies" role="tabpanel">
+    <div class="panel">
+      <div class="panel-header">
+        <span>Colonized Room Controllers</span>
+        <span class="shard-panel-note">LIVE ROOMS ONLY · SELECT A NODE TO ROUTE RESOURCES</span>
+      </div>
+      <div id="shard-colony-grid" class="shard-card-grid">
+        <div class="shard-empty">Waiting for colony telemetry...</div>
       </div>
     </div>
 
-    <div class="control-box">
-      <label>CREEP REASSIGNMENT</label>
-      <div class="input-row">
-        <input id="shard-creep-from" placeholder="Source room" />
-        <input id="shard-creep-to" placeholder="Destination room" />
-        <select id="shard-creep-role">
-          <option value="harvester">Harvester</option>
-          <option value="carrier">Carrier</option>
-          <option value="builder">Builder</option>
-          <option value="upgrader">Upgrader</option>
-          <option value="guard">Guard</option>
-        </select>
-        <input id="shard-creep-count" type="number" min="1" max="5" value="1" title="Creeps" />
-        <button class="btn btn-cyan" onclick="ShardRenderer.dispatchCreeps()">DISPATCH</button>
-        <button class="btn btn-amber" onclick="ShardRenderer.cancelCreeps()">CANCEL</button>
+    <div class="panel shard-dispatch-panel">
+      <div class="panel-header"><span>Manual Cross-Room Dispatch</span><span class="shard-panel-note">OPERATOR-INITIATED ROUTING</span></div>
+      <div class="controls-grid">
+        <div class="control-box">
+          <label>ENERGY HAUL // NO TERMINALS REQUIRED</label>
+          <div class="input-row">
+            <input type="text" id="shard-energy-from" placeholder="Donor room" />
+            <input type="text" id="shard-energy-to" placeholder="Recipient room" />
+            <input id="shard-energy-count" type="number" min="1" max="5" value="1" title="Haulers" />
+            <button class="btn btn-cyan" onclick="ShardRenderer.dispatchEnergy()">DISPATCH</button>
+            <button class="btn btn-amber" onclick="ShardRenderer.cancelEnergy()">CANCEL</button>
+          </div>
+        </div>
+        <div class="control-box">
+          <label>CREEP REASSIGNMENT</label>
+          <div class="input-row">
+            <input type="text" id="shard-creep-from" placeholder="Source room" />
+            <input type="text" id="shard-creep-to" placeholder="Destination room" />
+            <select id="shard-creep-role">
+              <option value="harvester">Harvester</option>
+              <option value="carrier">Carrier</option>
+              <option value="builder">Builder</option>
+              <option value="upgrader">Upgrader</option>
+              <option value="guard">Guard</option>
+            </select>
+            <input id="shard-creep-count" type="number" min="1" max="5" value="1" title="Creeps" />
+            <button class="btn btn-cyan" onclick="ShardRenderer.dispatchCreeps()">DISPATCH</button>
+            <button class="btn btn-amber" onclick="ShardRenderer.cancelCreeps()">CANCEL</button>
+          </div>
+        </div>
+        <div class="control-box shard-wide-control">
+          <label>TERMINAL RESOURCE TRANSFER</label>
+          <div class="input-row">
+            <input type="text" id="shard-resource-from" placeholder="Donor room" />
+            <input type="text" id="shard-resource-to" placeholder="Recipient room" />
+            <input type="text" id="shard-resource-type" value="energy" placeholder="Resource (e.g. H, battery)" />
+            <input id="shard-resource-amount" type="number" min="1" value="1000" placeholder="Amount" />
+            <button class="btn btn-cyan" onclick="ShardRenderer.dispatchResource()">QUEUE TRANSFER</button>
+            <button class="btn btn-amber" onclick="ShardRenderer.cancelResource()">CANCEL QUEUED</button>
+          </div>
+          <div class="shard-hint">Terminal orders wait for cooldown and available resources. Click a colony node's SOURCE or DESTINATION control to populate the route fields.</div>
+        </div>
+      </div>
+      <div id="shard-command-status" class="shard-command-status">No manual dispatch queued.</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span>Colony Strategic Directive</span><span class="shard-panel-note">WORKFORCE PRIORITY</span></div>
+      <div class="control-box">
+        <label>ECONOMY FOCUS</label>
+        <div class="input-row">
+          <button id="ops-eco-balanced" class="btn btn-ok" onclick="OperationsRenderer.setEconomyFocus('balanced')">BALANCED GROWTH</button>
+          <button id="ops-eco-rcl_rush" class="btn btn-cyan" onclick="OperationsRenderer.setEconomyFocus('rcl_rush')">RCL RUSH</button>
+          <button id="ops-eco-rapid_build" class="btn btn-cyan" onclick="OperationsRenderer.setEconomyFocus('rapid_build')">INFRASTRUCTURE SURGE</button>
+        </div>
       </div>
     </div>
 
-    <div class="control-box" style="grid-column:1 / -1;">
-      <label>TERMINAL RESOURCE TRANSFER</label>
-      <div class="input-row">
-        <input id="shard-resource-from" placeholder="Donor room" />
-        <input id="shard-resource-to" placeholder="Recipient room" />
-        <input id="shard-resource-type" value="energy" placeholder="Resource (e.g. H, battery)" />
-        <input id="shard-resource-amount" type="number" min="1" value="1000" placeholder="Amount" />
-        <button class="btn btn-cyan" onclick="ShardRenderer.dispatchResource()">QUEUE TRANSFER</button>
-        <button class="btn btn-amber" onclick="ShardRenderer.cancelResource()">CANCEL QUEUED</button>
-      </div>
-      <div style="color:var(--muted); font-size:11px; margin-top:6px;">
-        Select a room row to set its source or destination. Transfers wait for terminal cooldown and available resources.
+    <div class="panel">
+      <div class="panel-header"><span>Inter-Colony Dispatch Bus</span><span id="collab-ops-status" class="shard-panel-note">NO ACTIVE ROUTES</span></div>
+      <div id="collab-ops-grid" class="shard-card-grid">
+        <div class="shard-empty">No active cross-room routes or workforce transfers.</div>
       </div>
     </div>
-  </div>
-  <div id="shard-command-status" style="color:var(--muted); margin-top:10px;">No manual dispatch queued.</div>
+  </section>
+
+  <section class="shard-subview" id="shard-view-outposts" role="tabpanel" hidden>
+    <div class="panel">
+      <div class="panel-header">
+        <span>Remote Mining Outposts</span>
+        <span id="remote-ops-status" class="shard-panel-note">NO ACTIVE OUTPOSTS</span>
+      </div>
+      <div class="shard-inline-control">
+        <label for="remote-room-input">ADD OUTPOST</label>
+        <input type="text" id="remote-room-input" placeholder="Remote room (e.g. W24S44)" />
+        <button class="btn btn-ok" onclick="ExpansionRenderer.addRemoteMineFromInput(true)">MINE + RESERVE</button>
+        <button class="btn btn-amber" onclick="ExpansionRenderer.addRemoteMineFromInput(false)">MINE ONLY</button>
+      </div>
+      <div id="shard-outpost-grid" class="shard-card-grid">
+        <div class="shard-empty">No active remote mining outposts.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="shard-subview" id="shard-view-prospects" role="tabpanel" hidden>
+    <div class="shard-readouts shard-readouts-secondary">
+      <div class="shard-readout"><span>GCL COLONY CAPACITY</span><strong id="exp-gcl-slots">—</strong><small id="exp-gcl-detail">Owned rooms vs GCL slots</small></div>
+      <div class="shard-readout"><span>ACTIVE CLAIM TARGET</span><strong id="exp-active-conquer">NONE</strong><small id="badge-conquer-room">IDLE // NONE</small></div>
+      <div class="shard-readout"><span>SCOUT QUEUE</span><strong id="exp-scout-queue">0 QUEUED</strong><small id="exp-scout-detail">Waiting for scout intel</small></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span>Colonization Prospects</span>
+        <span id="intel-room-count" class="shard-panel-note">0 CANDIDATES</span>
+      </div>
+      <div class="shard-inline-control">
+        <label>SCOUT COORDINATES</label>
+        <input type="text" id="scout-room-input" placeholder="Room (e.g. W24S45)" />
+        <input type="number" id="scout-x-input" min="1" max="48" value="25" title="X coordinate" />
+        <input type="number" id="scout-y-input" min="1" max="48" value="25" title="Y coordinate" />
+        <button class="btn btn-cyan" onclick="ExpansionRenderer.dispatchCustomScout()">DISPATCH SCOUT</button>
+        <button class="btn btn-amber" onclick="ExpansionRenderer.clearScoutQueue()">CLEAR QUEUE</button>
+      </div>
+      <div id="shard-prospect-grid" class="shard-card-grid">
+        <div class="shard-empty">No colonization prospects in current intel.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span>Expansion Policy</span><span class="shard-panel-note">GCL SLOT MANAGEMENT</span></div>
+      <div class="input-row">
+        <button id="ops-exp-true" class="btn btn-ok" onclick="OperationsRenderer.setPriority('autoExpand', true)">AUTO-EXPAND ENABLED</button>
+        <button id="ops-exp-false" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('autoExpand', false)">MANUAL CLAIMS ONLY</button>
+        <input type="text" id="conquer-input" placeholder="Claim target room" />
+        <button class="btn btn-cyan" onclick="ScreepsControls.setConquerRoom()">SET CLAIM TARGET</button>
+        <button class="btn btn-danger" onclick="ScreepsControls.clearConquerRoom()">ABORT CLAIM</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="shard-subview" id="shard-view-hostiles" role="tabpanel" hidden>
+    <div class="panel">
+      <div class="panel-header">
+        <span>Hostile Contacts &amp; Warfare Targets</span>
+        <span id="shard-hostile-count" class="shard-panel-note">0 TARGETS</span>
+      </div>
+      <div class="shard-inline-control">
+        <label for="attack-input">ACTIVE STRIKE TARGET</label>
+        <input type="text" id="attack-input" placeholder="Target room (e.g. W26S43)" />
+        <button class="btn btn-danger" onclick="ScreepsControls.setAttackRoom()">SET STRIKE TARGET</button>
+        <button class="btn btn-amber" onclick="ScreepsControls.clearAttackRoom()">STAND DOWN</button>
+        <span id="badge-attack-room" class="shard-panel-note">STAND DOWN</span>
+      </div>
+      <div id="shard-hostile-grid" class="shard-card-grid">
+        <div class="shard-empty">No hostile contacts in current intel.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span>Warfare Doctrine</span><span class="shard-panel-note">GLOBAL COMBAT CONTROLS</span></div>
+      <div class="controls-grid">
+        <div class="control-box">
+          <label>ATTACKER TARGET PRIORITY</label>
+          <div class="shard-button-stack">
+            <button id="ops-combat-armed_creeps_first" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('attackerTargetMode', 'armed_creeps_first')">ARMED CREEPS FIRST</button>
+            <button id="ops-combat-creeps_first" class="btn btn-ok" onclick="OperationsRenderer.setPriority('attackerTargetMode', 'creeps_first')">ALL CREEPS FIRST</button>
+            <button id="ops-combat-economy_cripple" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('attackerTargetMode', 'economy_cripple')">CRIPPLE ECONOMY</button>
+            <button id="ops-combat-spawns_towers_first" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('attackerTargetMode', 'spawns_towers_first')">STRUCTURE BREACH</button>
+          </div>
+        </div>
+        <div class="control-box">
+          <label>RAIDING DOCTRINE</label>
+          <div class="shard-button-stack">
+            <button id="ops-theft-hit_and_run" class="btn btn-ok" onclick="OperationsRenderer.setPriority('theftDoctrine', 'hit_and_run')">HIT &amp; RUN</button>
+            <button id="ops-theft-opportunistic" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('theftDoctrine', 'opportunistic')">OPPORTUNISTIC RAID</button>
+            <button id="ops-theft-scorched_earth" class="btn btn-cyan" onclick="OperationsRenderer.setPriority('theftDoctrine', 'scorched_earth')">SCORCHED EARTH</button>
+            <span id="ops-stolen-total" class="shard-hint">Total loot hauled home: 0 E</span>
+            <button class="btn btn-amber" onclick="OperationsRenderer.resetLootCounter()">RESET LOOT COUNTER</button>
+          </div>
+        </div>
+        <div class="control-box">
+          <label>COLONY DEFENSE POSTURE</label>
+          <div class="shard-button-stack">
+            <button id="ops-def-standard" class="btn btn-ok" onclick="OperationsRenderer.setDefensePosture('standard')">STANDARD</button>
+            <button id="ops-def-fortress" class="btn btn-cyan" onclick="OperationsRenderer.setDefensePosture('fortress')">FORTRESS LOCKDOWN</button>
+            <button id="ops-def-turtle" class="btn btn-cyan" onclick="OperationsRenderer.setDefensePosture('turtle')">TURTLE / WAR ECONOMY</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>

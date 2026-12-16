@@ -1,6 +1,4 @@
 window.ShardRenderer = {
-  roomNames: new Set(),
-
   escape(value) {
     return String(value === undefined || value === null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -14,18 +12,26 @@ window.ShardRenderer = {
     return /^[WE]\d+[NS]\d+$/.test(String(roomName || '').toUpperCase());
   },
 
-  setRoom(field, roomName) {
-    if (!this.validRoom(roomName)) return;
-    const input = document.getElementById(`shard-${field}`);
-    if (input) input.value = roomName.toUpperCase();
-  },
-
   setStatus(message, isError = false) {
     const status = document.getElementById('shard-command-status');
     if (status) {
       status.textContent = message;
       status.style.color = isError ? 'var(--danger)' : 'var(--ok)';
     }
+  },
+
+  switchView(viewName, updateUrl = true) {
+    document.querySelectorAll('.shard-subview').forEach((view) => {
+      const active = view.id === `shard-view-${viewName}`;
+      view.classList.toggle('active', active);
+      view.hidden = !active;
+    });
+    document.querySelectorAll('.shard-subtab-btn').forEach((button) => {
+      const active = button.dataset.view === viewName;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    if (updateUrl && window.ScreepsApp) window.ScreepsApp.switchShardView(viewName);
   },
 
   roomInput(id) {
@@ -48,136 +54,126 @@ window.ShardRenderer = {
   },
 
   render(data) {
-    const tbody = document.getElementById('shard-room-tbody');
-    if (!tbody) return;
+    if (!data) return;
 
-    const rooms = Object.assign({}, data && data.shardRooms || {});
-    const intel = data && data.roomIntel || {};
-    for (const roomName of Object.keys(intel)) {
-      if (rooms[roomName]) continue;
-      const entry = intel[roomName] || {};
-      rooms[roomName] = {
-        visible: false,
-        lastSeen: entry.scannedAt,
-        owner: entry.owner,
-        reservation: entry.reservation,
-        rcl: null,
-        hostiles: new Array(Number(entry.hostiles) || 0),
-        sources: entry.sources,
-        constructionSites: null,
-        structureCounts: {},
-        creepsByRole: {},
-        resources: {},
-        minerals: []
-      };
-    }
+    const telemetryRooms = data.shardRooms || {};
+    const ownedRooms = data.rooms || {};
+    const roomNames = Object.keys(telemetryRooms)
+      .filter((roomName) => (telemetryRooms[roomName] || {}).owned || ownedRooms[roomName])
+      .sort((a, b) => a.localeCompare(b));
 
-    const roomNames = Object.keys(rooms).sort((a, b) => {
-      const roomA = rooms[a] || {};
-      const roomB = rooms[b] || {};
-      if (Boolean(roomA.visible) !== Boolean(roomB.visible)) return roomA.visible ? -1 : 1;
-      if (Boolean(roomA.owned) !== Boolean(roomB.owned)) return roomA.owned ? -1 : 1;
-      return a.localeCompare(b);
-    });
-    this.roomNames = new Set(roomNames);
-
-    const rows = roomNames.map((roomName) => {
-      const room = rooms[roomName] || {};
-      const roleSummary = Object.entries(room.creepsByRole || {})
-        .filter(([, count]) => Number(count) > 0)
-        .map(([role, count]) => `${this.escape(role)} ${Number(count)}`)
-        .join(', ') || '—';
-      const creepDetails = (room.creeps || [])
-        .filter((creep) => creep.my)
-        .map((creep) => `${creep.name} (${creep.role}, TTL ${creep.ttl || '?'})`)
-        .join('\n');
+    let totalEnergy = 0;
+    let totalCreeps = 0;
+    let liveCount = 0;
+    const cards = roomNames.map((roomName) => {
+      const room = telemetryRooms[roomName] || {};
+      const safeName = this.escape(roomName);
+      const energyCapacity = Number(room.energyCapacity) || 0;
+      const energyAvailable = Number(room.energyAvailable) || 0;
+      const energyPercent = energyCapacity > 0
+        ? Math.min(100, Math.round((energyAvailable / energyCapacity) * 100))
+        : 0;
+      const creepCount = Object.values(room.creepsByRole || {})
+        .reduce((sum, count) => sum + (Number(count) || 0), 0);
       const hostileCount = Array.isArray(room.hostiles)
         ? room.hostiles.length
         : Number(room.hostiles) || 0;
-      const hostileDetails = Array.isArray(room.hostiles)
-        ? room.hostiles.map((creep) => `${creep.name} (${creep.owner || 'unknown'})`).join('\n')
-        : '';
-      const resources = Object.entries(room.resources || {})
-        .filter(([resource, amount]) => resource !== 'energy' && Number(amount) > 0)
-        .sort((a, b) => Number(b[1]) - Number(a[1]))
-        .slice(0, 3)
-        .map(([resource, amount]) => `${this.escape(resource)} ${Number(amount).toLocaleString()}`)
-        .join('<br>') || '—';
-      const structureSummary = Object.entries(room.structureCounts || {})
+      const roles = Object.entries(room.creepsByRole || {})
         .filter(([, count]) => Number(count) > 0)
-        .sort((a, b) => Number(b[1]) - Number(a[1]))
-        .slice(0, 4)
-        .map(([type, count]) => `${this.escape(type)} ${Number(count)}`)
-        .join(', ') || '—';
-      const routes = [];
-      const autoEnergyRoutes = data.serverLogistics && data.serverLogistics[roomName]
-        ? data.serverLogistics[roomName].haulRoutes
-        : [];
-      const energyRoutes = [
-        ...(Array.isArray(autoEnergyRoutes) ? autoEnergyRoutes : []),
+        .map(([role, count]) => `<span>${this.escape(role)} <b>${Number(count)}</b></span>`)
+        .join('') || '<span class="shard-muted">NO CREEP TELEMETRY</span>';
+      const freshness = room.visible ? 'LIVE' : 'STALE';
+      const routeCount = [
+        ...(data.serverLogistics && data.serverLogistics[roomName] &&
+          Array.isArray(data.serverLogistics[roomName].haulRoutes)
+          ? data.serverLogistics[roomName].haulRoutes
+          : []),
         ...(data.manualEnergyRoutes && Array.isArray(data.manualEnergyRoutes[roomName])
           ? data.manualEnergyRoutes[roomName]
           : [])
-      ];
-      for (const route of energyRoutes) {
-        routes.push(`E→${this.escape(route.targetRoom)} (${Number(route.count) || 1})`);
-      }
-      const terminalOrders = (data.manualTerminalOrders || []).filter(
+      ].length;
+      const orderCount = (data.manualTerminalOrders || []).filter(
         (order) => order && order.fromRoom === roomName
-      );
-      if (terminalOrders.length) routes.push(`${terminalOrders.length} terminal order(s)`);
-      const travelling = (room.creeps || []).filter(
-        (creep) => creep.homeRoom === roomName && creep.targetRoom && creep.targetRoom !== roomName
-      );
-      if (travelling.length) routes.push(`${travelling.length} creep(s) en route`);
-      const minerals = (room.minerals || [])
-        .map((mineral) => `${this.escape(mineral.resourceType)} ${Number(mineral.amount || 0).toLocaleString()}`)
-        .join(', ');
-      const terminalResources = Object.entries(room.terminalResources || {})
-        .filter(([resource, amount]) => resource !== 'energy' && Number(amount) > 0)
-        .map(([resource, amount]) => `${this.escape(resource)} ${Number(amount).toLocaleString()}`)
-        .join(', ');
-      const freshness = room.visible
-        ? 'LIVE'
-        : Number.isFinite(Number(room.lastSeen))
-          ? `${Math.max(0, (Number(data.tick) || 0) - Number(room.lastSeen))}t stale`
-          : 'SCOUT INTEL';
-      const energyAvailable = room.visible
-        ? `${Number(room.energyAvailable || 0).toLocaleString()} / ${Number(room.energyCapacity || 0).toLocaleString()}`
-        : '—';
-      const destinationButton = this.validRoom(roomName)
-        ? `<button class="btn btn-cyan" style="padding:3px 6px" onclick="ShardRenderer.setRoom('energy-from','${roomName}'); ShardRenderer.setRoom('creep-from','${roomName}'); ShardRenderer.setRoom('resource-from','${roomName}')">FROM</button> <button class="btn btn-amber" style="padding:3px 6px" onclick="ShardRenderer.setRoom('energy-to','${roomName}'); ShardRenderer.setRoom('creep-to','${roomName}'); ShardRenderer.setRoom('resource-to','${roomName}')">TO</button>`
-        : '';
+      ).length;
+      totalEnergy += Number(room.storedEnergy) || 0;
+      totalCreeps += creepCount;
+      if (room.visible) liveCount += 1;
 
-      return `<tr>
-        <td><strong>${this.escape(roomName)}</strong>${room.owned ? ' <span style="color:var(--ok)">OWN</span>' : ''}</td>
-        <td>${this.escape(room.owner || (room.reservation ? `Reserved: ${room.reservation}` : 'Unowned'))}${room.rcl ? ` / RCL ${Number(room.rcl)}` : ''}${room.ticksToDowngrade ? `<br><span style="color:var(--muted)">Downgrade ${Number(room.ticksToDowngrade).toLocaleString()}t</span>` : ''}</td>
-        <td>${energyAvailable}</td>
-        <td>${room.visible ? `${Number(room.storedEnergy || 0).toLocaleString()}<br><span style="color:var(--muted)">Storage ${Number(room.storageEnergy || 0).toLocaleString()} · Terminal ${Number(room.terminalEnergy || 0).toLocaleString()} · Links ${Number(room.linkEnergy || 0).toLocaleString()}</span>` : '—'}</td>
-        <td title="${this.escape(creepDetails)}">${roleSummary}</td>
-        <td title="${this.escape(hostileDetails)}" style="color:${hostileCount ? 'var(--danger)' : 'var(--muted)'}">${hostileCount}</td>
-        <td>${room.visible ? Number(room.constructionSites || 0) : '—'} / ${Number(room.sources || 0)}</td>
-        <td>${structureSummary}<br><span style="color:var(--muted)">${resources}${minerals ? `<br>Minerals: ${minerals}` : ''}${terminalResources ? `<br>Terminal: ${terminalResources}` : ''}</span></td>
-        <td style="color:${room.visible ? 'var(--ok)' : 'var(--amber)'}">${freshness}</td>
-        <td style="white-space:nowrap">${routes.join('<br>') || '—'}<br>${destinationButton}</td>
-      </tr>`;
+      const sourceButton = `<button class="btn btn-cyan" onclick="ShardRenderer.selectRoomRoute('${safeName}', 'source')">SOURCE</button>`;
+      const destinationButton = `<button class="btn btn-amber" onclick="ShardRenderer.selectRoomRoute('${safeName}', 'destination')">DESTINATION</button>`;
+      return `
+        <article class="shard-room-card ${room.visible ? '' : 'is-stale'}">
+          <div class="shard-room-card-head">
+            <div>
+              <span class="shard-node-label">COLONY NODE // RCL ${Number(room.rcl) || '?'}</span>
+              <h3>${safeName}</h3>
+            </div>
+            <span class="shard-led ${room.visible ? 'led-live' : 'led-stale'}" title="${freshness}">${freshness}</span>
+          </div>
+          <div class="shard-energy-readout">
+            <div><span>SPAWN ENERGY</span><strong>${energyAvailable.toLocaleString()} <small>/ ${energyCapacity.toLocaleString()}</small></strong></div>
+            <span class="shard-energy-percent">${energyPercent}%</span>
+          </div>
+          <div class="shard-energy-track"><span style="width:${energyPercent}%"></span></div>
+          <div class="shard-metric-grid">
+            <div><span>STORED</span><b>${(Number(room.storedEnergy) || 0).toLocaleString()}</b><small>Storage ${ (Number(room.storageEnergy) || 0).toLocaleString() } · Term ${ (Number(room.terminalEnergy) || 0).toLocaleString() } · Link ${ (Number(room.linkEnergy) || 0).toLocaleString() }</small></div>
+            <div><span>WORKFORCE</span><b>${creepCount}</b><small>${room.sources || 0} sources · ${room.constructionSites || 0} sites</small></div>
+            <div><span>THREATS</span><b class="${hostileCount ? 'shard-danger' : 'shard-ok'}">${hostileCount}</b><small>${routeCount} energy routes · ${orderCount} terminal orders</small></div>
+          </div>
+          <div class="shard-role-strip">${roles}</div>
+          <div class="shard-room-card-foot">
+            <span>${room.ticksToDowngrade ? `DOWNGRADE ${Number(room.ticksToDowngrade).toLocaleString()}T` : 'CONTROLLER STABLE'}</span>
+            <div>${sourceButton}${destinationButton}</div>
+          </div>
+        </article>`;
     });
 
-    tbody.innerHTML = rows.length
-      ? rows.join('')
-      : '<tr><td colspan="10" style="color:var(--muted); text-align:center;">No visible rooms or scouting intel yet.</td></tr>';
+    const grid = document.getElementById('shard-colony-grid');
+    if (grid) {
+      grid.innerHTML = cards.length
+        ? cards.join('')
+        : '<div class="shard-empty">No colonized rooms are present in the current shard telemetry.</div>';
+    }
 
     const status = document.getElementById('shard-room-status');
     if (status) {
-      const liveCount = roomNames.filter((roomName) => rooms[roomName].visible).length;
-      status.textContent = `${liveCount} LIVE / ${roomNames.length} KNOWN ROOMS · TICK ${Number(data.tick || 0).toLocaleString()}`;
-      status.style.color = liveCount ? 'var(--ok)' : 'var(--amber)';
+      status.textContent = `${liveCount} LIVE / ${roomNames.length} COLONIES · TICK ${Number(data.tick || 0).toLocaleString()}`;
+      status.className = `shard-live-status ${liveCount ? 'status-live' : 'status-warn'}`;
     }
+    const ownedEl = document.getElementById('shard-owned-count');
+    if (ownedEl) ownedEl.textContent = roomNames.length.toLocaleString();
+    const energyEl = document.getElementById('shard-energy-total');
+    if (energyEl) energyEl.textContent = totalEnergy.toLocaleString();
+    const creepEl = document.getElementById('shard-creep-total');
+    if (creepEl) creepEl.textContent = totalCreeps.toLocaleString();
+    const hostileEl = document.getElementById('shard-hostile-total');
+    const intel = data.roomIntel || {};
+    const hostileTargets = Object.keys(intel).filter((roomName) => {
+      const entry = intel[roomName] || {};
+      return !ownedRooms[roomName] && (entry.owner || Number(entry.hostiles) > 0);
+    }).length;
+    if (hostileEl) hostileEl.textContent = hostileTargets.toLocaleString();
+
+    if (window.CollabRenderer) window.CollabRenderer.render(data);
 
     const selectedRoom = window.ScreepsApp && window.ScreepsApp.selectedRoom;
     for (const id of ['shard-energy-from', 'shard-creep-from', 'shard-resource-from']) {
       const input = document.getElementById(id);
       if (input && !input.value && selectedRoom) input.value = selectedRoom;
+    }
+  },
+
+  selectRoomRoute(roomName, direction) {
+    if (!this.validRoom(roomName)) return;
+    const side = direction === 'source' ? 'from' : 'to';
+    for (const type of ['energy', 'creep', 'resource']) {
+      const input = document.getElementById(`shard-${type}-${side}`);
+      if (input) input.value = roomName;
+    }
+    const panel = document.getElementById('shard-command-status');
+    if (panel) {
+      panel.textContent = `${roomName} selected as ${direction}`;
+      panel.style.color = 'var(--cyan)';
     }
   },
 

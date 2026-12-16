@@ -93,11 +93,15 @@ window.ScreepsControls = {
   },
 
   async sendCmd(expression) {
-    const statusEl = document.getElementById('cmd-status');
-    if (statusEl) {
-      statusEl.style.color = 'var(--amber)';
-      statusEl.textContent = 'QUEUING BATCH...';
-    }
+    const statusEls = [
+      document.getElementById('cmd-status'),
+      document.getElementById('shard-command-status')
+    ].filter(Boolean);
+    const updateStatus = (color, message) => statusEls.forEach((element) => {
+      element.style.color = color;
+      element.textContent = message;
+    });
+    updateStatus('var(--amber)', 'QUEUING BATCH...');
 
     this.cmdBuffer.push(expression);
     if (this.cmdTimer) {
@@ -107,9 +111,7 @@ window.ScreepsControls = {
     this.cmdTimer = setTimeout(async () => {
       const batch = this.cmdBuffer.splice(0, this.cmdBuffer.length);
       const combinedExpr = batch.join(' ');
-      if (statusEl) {
-        statusEl.textContent = `TRANSMITTING (${batch.length} CMD)...`;
-      }
+      updateStatus('var(--amber)', `TRANSMITTING (${batch.length} CMD)...`);
 
       try {
         const res = await fetch('/api/command', {
@@ -119,19 +121,12 @@ window.ScreepsControls = {
         });
         const data = await res.json();
         if (data.ok) {
-          if (statusEl) {
-            statusEl.style.color = 'var(--ok)';
-            statusEl.textContent = `ACK (${batch.length}): ` + combinedExpr;
-          }
-        } else if (statusEl) {
-          statusEl.style.color = 'var(--danger)';
-          statusEl.textContent = 'ERR: ' + (data.error || 'Failed');
+          updateStatus('var(--ok)', `ACK (${batch.length}): ` + combinedExpr);
+        } else {
+          updateStatus('var(--danger)', 'ERR: ' + (data.error || 'Failed'));
         }
       } catch (err) {
-        if (statusEl) {
-          statusEl.style.color = 'var(--danger)';
-          statusEl.textContent = 'LINK ERR: ' + err.message;
-        }
+        updateStatus('var(--danger)', 'LINK ERR: ' + err.message);
       }
     }, 350);
   },
@@ -300,25 +295,42 @@ window.ScreepsControls = {
   },
 
   setConquerRoom() {
-const room = document.getElementById('conquer-input').value.trim().toUpperCase();
-if (!room) return;
-const currentAttack = (window.ScreepsApp && window.ScreepsApp.latestData && window.ScreepsApp.latestData.attackRoom) || '';
-this.updateTargetBadges(room, currentAttack);
-this.sendCmd(Memory.conquerRoom = '${room}');
-},
-clearConquerRoom() {
-document.getElementById('conquer-input').value = '';
-const currentAttack = (window.ScreepsApp && window.ScreepsApp.latestData && window.ScreepsApp.latestData.attackRoom) || '';
-this.updateTargetBadges('', currentAttack);
-this.sendCmd('delete Memory.conquerRoom');
-},
-setAttackRoom() {
-const room = document.getElementById('attack-input').value.trim().toUpperCase();
-if (!room) return;
-const currentConquer = (window.ScreepsApp && window.ScreepsApp.latestData && window.ScreepsApp.latestData.conquerRoom) || '';
-this.updateTargetBadges(currentConquer, room);
-this.sendCmd(Memory.attackRoom = '${room}');
-},
+    const input = document.getElementById('conquer-input');
+    const room = input ? input.value.trim().toUpperCase() : '';
+    if (!/^[WE]\d+[NS]\d+$/.test(room)) {
+      const status = document.getElementById('shard-command-status');
+      if (status) {
+        status.style.color = 'var(--danger)';
+        status.textContent = 'Enter a valid colonization target room';
+      }
+      return;
+    }
+    const currentAttack = (window.ScreepsApp && window.ScreepsApp.latestData && window.ScreepsApp.latestData.attackRoom) || '';
+    this.updateTargetBadges(room, currentAttack);
+    this.sendCmd(`Memory.conquerRoom = '${room}';`);
+  },
+  clearConquerRoom() {
+    const input = document.getElementById('conquer-input');
+    if (input) input.value = '';
+    const currentAttack = (window.ScreepsApp && window.ScreepsApp.latestData && window.ScreepsApp.latestData.attackRoom) || '';
+    this.updateTargetBadges('', currentAttack);
+    this.sendCmd('delete Memory.conquerRoom');
+  },
+  setAttackRoom() {
+    const input = document.getElementById('attack-input');
+    const room = input ? input.value.trim().toUpperCase() : '';
+    if (!/^[WE]\d+[NS]\d+$/.test(room)) {
+      const status = document.getElementById('shard-command-status');
+      if (status) {
+        status.style.color = 'var(--danger)';
+        status.textContent = 'Enter a valid hostile target room';
+      }
+      return;
+    }
+    const currentConquer = (window.ScreepsApp && window.ScreepsApp.latestData && window.ScreepsApp.latestData.conquerRoom) || '';
+    this.updateTargetBadges(currentConquer, room);
+    this.sendCmd(`Memory.attackRoom = '${room}';`);
+  },
   clearAttackRoom() {
     document.getElementById('attack-input').value = '';
     const currentConquer = (window.ScreepsApp && window.ScreepsApp.latestData && window.ScreepsApp.latestData.conquerRoom) || '';

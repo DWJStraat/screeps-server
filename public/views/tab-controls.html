@@ -99,32 +99,6 @@
       </div>
     </div>
 
-    <!-- Expansion Target Control + Live Status Badge -->
-    <div class="control-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
-        <label style="margin:0;">EXPANSION / CONQUEST TARGET (Memory.conquerRoom)</label>
-        <span id="badge-conquer-room" class="alarm-tag" style="background:#1c2533; color:var(--muted); border:1px solid #303f56;">IDLE // NONE</span>
-      </div>
-      <div class="input-row">
-        <input type="text" id="conquer-input" placeholder="e.g. W23S44" />
-        <button class="btn btn-cyan" onclick="ScreepsControls.setConquerRoom()">ENGAGE</button>
-        <button class="btn btn-danger" onclick="ScreepsControls.clearConquerRoom()">ABORT</button>
-      </div>
-    </div>
-
-    <!-- Offensive Strike Target Control + Live Status Badge -->
-    <div class="control-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
-        <label style="margin:0;">OFFENSIVE STRIKE / RAID TARGET (Memory.attackRoom)</label>
-        <span id="badge-attack-room" class="alarm-tag" style="background:#1c2533; color:var(--muted); border:1px solid #303f56;">STAND DOWN</span>
-      </div>
-      <div class="input-row">
-        <input type="text" id="attack-input" placeholder="e.g. W26S43" />
-        <button class="btn btn-danger" onclick="ScreepsControls.setAttackRoom()">STRIKE</button>
-        <button class="btn btn-amber" onclick="ScreepsControls.clearAttackRoom()">STAND DOWN</button>
-      </div>
-    </div>
-
     <div class="control-box" style="grid-column: 1 / -1;">
       <label>MANUAL INTER-ROOM ENERGY REDISTRIBUTION</label>
       <div class="input-row">
