@@ -44,6 +44,9 @@ window.ScreepsControls = {
   },
 
   syncFromTelemetry(data, roomData, roomName) {
+    const donorLabel = document.getElementById('energy-route-donor');
+    if (donorLabel) donorLabel.textContent = roomName || 'SELECT A ROOM';
+
     if (data && data.flows) {
       this.flowState = Object.assign({}, this.flowState, data.flows);
     }
@@ -215,6 +218,53 @@ window.ScreepsControls = {
     const roomName = window.ScreepsApp ? window.ScreepsApp.selectedRoom : '';
     const cmd = `Memory.spawnQueue = Memory.spawnQueue || new Array(0); Memory.spawnQueue.push({role:'${role}', energy:${budget}, roomName:'${roomName}'});`;
     this.sendCmd(cmd);
+  },
+
+  setManualEnergyRoute() {
+    const donorRoom = window.ScreepsApp ? window.ScreepsApp.selectedRoom : '';
+    const targetInput = document.getElementById('energy-route-target');
+    const countInput = document.getElementById('energy-route-count');
+    const targetRoom = targetInput ? targetInput.value.trim().toUpperCase() : '';
+    const count = countInput ? Math.max(1, Math.min(5, Math.floor(Number(countInput.value) || 1))) : 1;
+
+    if (!donorRoom || !/^[WE]\d+[NS]\d+$/.test(donorRoom)) {
+      const status = document.getElementById('cmd-status');
+      if (status) {
+        status.style.color = 'var(--danger)';
+        status.textContent = 'Select a donor room first';
+      }
+      return;
+    }
+    if (!/^[WE]\d+[NS]\d+$/.test(targetRoom) || targetRoom === donorRoom) {
+      const status = document.getElementById('cmd-status');
+      if (status) {
+        status.style.color = 'var(--danger)';
+        status.textContent = 'Enter a different valid recipient room';
+      }
+      return;
+    }
+
+    this.sendCmd(
+      `Memory.manualEnergyRoutes = Memory.manualEnergyRoutes || {}; Memory.manualEnergyRoutes['${donorRoom}'] = (Memory.manualEnergyRoutes['${donorRoom}'] || []).filter(r => r.targetRoom !== '${targetRoom}'); Memory.manualEnergyRoutes['${donorRoom}'].push({ targetRoom: '${targetRoom}', count: ${count} });`
+    );
+  },
+
+  clearManualEnergyRoute() {
+    const donorRoom = window.ScreepsApp ? window.ScreepsApp.selectedRoom : '';
+    const targetInput = document.getElementById('energy-route-target');
+    const targetRoom = targetInput ? targetInput.value.trim().toUpperCase() : '';
+    if (!donorRoom || !/^[WE]\d+[NS]\d+$/.test(donorRoom)) return;
+    if (targetRoom && !/^[WE]\d+[NS]\d+$/.test(targetRoom)) return;
+
+    const targetFilter = targetRoom
+      ? `route.targetRoom !== '${targetRoom}'`
+      : 'false';
+    const cancelAssignments = targetRoom
+      ? `for (const name in Game.creeps) { const creep = Game.creeps[name]; if (creep.memory.role === 'inter_hauler' && creep.memory.manualEnergyRoute && creep.memory.homeRoom === '${donorRoom}' && creep.memory.targetRoom === '${targetRoom}') { delete creep.memory.targetRoom; delete creep.memory.manualEnergyRoute; } }`
+      : `for (const name in Game.creeps) { const creep = Game.creeps[name]; if (creep.memory.role === 'inter_hauler' && creep.memory.manualEnergyRoute && creep.memory.homeRoom === '${donorRoom}') { delete creep.memory.targetRoom; delete creep.memory.manualEnergyRoute; } }`;
+    this.sendCmd(
+      `if (Memory.manualEnergyRoutes && Memory.manualEnergyRoutes['${donorRoom}']) { Memory.manualEnergyRoutes['${donorRoom}'] = Memory.manualEnergyRoutes['${donorRoom}'].filter(route => ${targetFilter}); } ${cancelAssignments}`
+    );
   },
 
   tankDrainRoom(targetRoom) {

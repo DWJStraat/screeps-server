@@ -115,6 +115,22 @@ class TelemetryProcessor {
     mergeWithCachedState(parsed) {
         const prev = this.latestStats && !this.latestStats.error ? this.latestStats : {};
 
+        const shardRooms = {};
+        for (const roomName of Object.keys(prev.shardRooms || {})) {
+            shardRooms[roomName] = Object.assign({}, prev.shardRooms[roomName]);
+        }
+        if (parsed.shardRooms) {
+            for (const roomName of Object.keys(shardRooms)) {
+                shardRooms[roomName].visible = false;
+            }
+            for (const roomName of Object.keys(parsed.shardRooms)) {
+                shardRooms[roomName] = Object.assign({}, parsed.shardRooms[roomName], {
+                    visible: true
+                });
+            }
+        }
+        parsed.shardRooms = shardRooms;
+
         if (!parsed.fullSync) {
             if (!parsed.roomIntel && prev.roomIntel) parsed.roomIntel = prev.roomIntel;
             if (!parsed.opsPriorities && prev.opsPriorities) parsed.opsPriorities = prev.opsPriorities;

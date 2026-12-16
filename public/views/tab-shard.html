@@ -1,0 +1,77 @@
+<div class="panel">
+  <div class="panel-header">
+    <span>Shard-Wide Room Monitor</span>
+    <span id="shard-room-status" style="color:var(--muted)">WAITING FOR SHARD INTEL</span>
+  </div>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Room</th>
+          <th>Owner / RCL</th>
+          <th>Energy Available</th>
+          <th>Stored Energy</th>
+          <th>Creeps</th>
+          <th>Enemies</th>
+          <th>Sites / Sources</th>
+          <th>Structures / Resources</th>
+          <th>Intel</th>
+          <th>Route</th>
+        </tr>
+      </thead>
+      <tbody id="shard-room-tbody">
+        <tr><td colspan="10" style="color:var(--muted); text-align:center;">Waiting for room telemetry...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel" style="margin-top:12px;">
+  <div class="panel-header"><span>Manual Cross-Room Dispatch</span></div>
+  <div class="controls-grid">
+    <div class="control-box">
+      <label>ENERGY HAUL (WORKS WITHOUT TERMINALS)</label>
+      <div class="input-row">
+        <input id="shard-energy-from" placeholder="Donor room" />
+        <input id="shard-energy-to" placeholder="Recipient room" />
+        <input id="shard-energy-count" type="number" min="1" max="5" value="1" title="Haulers" />
+        <button class="btn btn-cyan" onclick="ShardRenderer.dispatchEnergy()">DISPATCH</button>
+        <button class="btn btn-amber" onclick="ShardRenderer.cancelEnergy()">CANCEL</button>
+      </div>
+    </div>
+
+    <div class="control-box">
+      <label>CREEP REASSIGNMENT</label>
+      <div class="input-row">
+        <input id="shard-creep-from" placeholder="Source room" />
+        <input id="shard-creep-to" placeholder="Destination room" />
+        <select id="shard-creep-role">
+          <option value="harvester">Harvester</option>
+          <option value="carrier">Carrier</option>
+          <option value="builder">Builder</option>
+          <option value="upgrader">Upgrader</option>
+          <option value="guard">Guard</option>
+        </select>
+        <input id="shard-creep-count" type="number" min="1" max="5" value="1" title="Creeps" />
+        <button class="btn btn-cyan" onclick="ShardRenderer.dispatchCreeps()">DISPATCH</button>
+        <button class="btn btn-amber" onclick="ShardRenderer.cancelCreeps()">CANCEL</button>
+      </div>
+    </div>
+
+    <div class="control-box" style="grid-column:1 / -1;">
+      <label>TERMINAL RESOURCE TRANSFER</label>
+      <div class="input-row">
+        <input id="shard-resource-from" placeholder="Donor room" />
+        <input id="shard-resource-to" placeholder="Recipient room" />
+        <input id="shard-resource-type" value="energy" placeholder="Resource (e.g. H, battery)" />
+        <input id="shard-resource-amount" type="number" min="1" value="1000" placeholder="Amount" />
+        <button class="btn btn-cyan" onclick="ShardRenderer.dispatchResource()">QUEUE TRANSFER</button>
+        <button class="btn btn-amber" onclick="ShardRenderer.cancelResource()">CANCEL QUEUED</button>
+      </div>
+      <div style="color:var(--muted); font-size:11px; margin-top:6px;">
+        Select a room row to set its source or destination. Transfers wait for terminal cooldown and available resources.
+      </div>
+    </div>
+  </div>
+  <div id="shard-command-status" style="color:var(--muted); margin-top:10px;">No manual dispatch queued.</div>
+</div>

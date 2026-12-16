@@ -265,6 +265,9 @@ if (window.ExpansionRenderer) {
 window.ExpansionRenderer.render(data);
 }
 }
+if (window.ShardRenderer) {
+window.ShardRenderer.render(data);
+}
 } catch (err) {
 console.error('Dashboard refresh error:', err);
 }

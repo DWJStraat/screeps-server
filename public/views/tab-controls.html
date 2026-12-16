@@ -125,6 +125,20 @@
       </div>
     </div>
 
+    <div class="control-box" style="grid-column: 1 / -1;">
+      <label>MANUAL INTER-ROOM ENERGY REDISTRIBUTION</label>
+      <div class="input-row">
+        <span style="color:var(--muted)">DONOR: <strong id="energy-route-donor">SELECT A ROOM</strong></span>
+        <input type="text" id="energy-route-target" placeholder="Recipient room, e.g. W23S44" />
+        <input type="number" id="energy-route-count" min="1" max="5" value="1" title="Number of haulers" />
+        <button class="btn btn-cyan" onclick="ScreepsControls.setManualEnergyRoute()">DISPATCH HAULERS</button>
+        <button class="btn btn-amber" onclick="ScreepsControls.clearManualEnergyRoute()">CANCEL ROUTE</button>
+      </div>
+      <div style="color:var(--muted); font-size:11px; margin-top:6px;">
+        The donor colony dispatches up to the selected number of inter-room haulers when energy allows.
+      </div>
+    </div>
+
     <!-- System Actions -->
     <div class="control-box" style="grid-column: 1 / -1;">
       <label>SYSTEM UTILITIES</label>
