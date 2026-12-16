@@ -96,7 +96,7 @@ function computeRoomBlueprint(roomName, roomData) {
   const rcl = Number(roomData.rcl) || 1;
 
   if (spawns.length === 0 || !controller) return null;
-  const anchor = spawns;
+  const anchor = spawns[0];
 
   const blockedSet = new Set();
   const roadSet = new Set();
@@ -207,6 +207,63 @@ function computeRoomBlueprint(roomName, roomData) {
     }
     for (const sp of spawns) {
       plan.push({ x: sp.x, y: sp.y, type: 'rampart' });
+    }
+  }
+
+  // 7. Energy Links (RCL 5+): source, storage and controller links
+  if (rcl >= 5) {
+    for (const src of sources) {
+      const linkSpot = findBestAdjacentTile(
+        terrainStr,
+        src,
+        anchor,
+        blockedSet
+      );
+      if (linkSpot) addBuild(linkSpot.x, linkSpot.y, 'link');
+    }
+
+    const ctrlLink = findBestAdjacentTile(
+      terrainStr,
+      controller,
+      anchor,
+      blockedSet
+    );
+    if (ctrlLink) addBuild(ctrlLink.x, ctrlLink.y, 'link');
+
+    const storageItem = plan.find((item) => item.type === 'storage');
+    if (storageItem) {
+      const storageLink = findBestAdjacentTile(
+        terrainStr,
+        storageItem,
+        anchor,
+        blockedSet
+      );
+      if (storageLink) addBuild(storageLink.x, storageLink.y, 'link');
+    }
+  }
+
+  // 8. Terminal (RCL 6+) adjacent to the room hub
+  if (rcl >= 6) {
+    for (let r = 2; r <= 5; r++) {
+      let placedTerminal = false;
+      for (let dx = -r; dx <= r && !placedTerminal; dx++) {
+        for (let dy = -r; dy <= r && !placedTerminal; dy++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const x = anchor.x + dx;
+          const y = anchor.y + dy;
+          if (!isWalkable(terrainStr, x, y, blockedSet) || roadSet.has(`${x},${y}`)) continue;
+          addBuild(x, y, 'terminal');
+          placedTerminal = true;
+        }
+      }
+      if (placedTerminal) break;
+    }
+
+    const minerals = Array.isArray(topo.minerals) ? topo.minerals : [];
+    for (const mineral of minerals) {
+      if (!blockedSet.has(`${mineral.x},${mineral.y}`)) {
+        addBuild(mineral.x, mineral.y, 'extractor');
+      }
     }
   }
 

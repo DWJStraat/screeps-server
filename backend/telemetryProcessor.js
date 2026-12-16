@@ -9,7 +9,7 @@ let computeAllBlueprints = null;
 try { ({ computeServerQuotas } = require('./quotaEngine')); } catch (_) {}
 try { ({ computeInterRoomCollaboration } = require('./logisticsEngine')); } catch (_) {}
 try { ({ computeGlobalOrders } = require('./productionBroker')); } catch (_) {}
-try { ({ computeAllBlueprints } = require('./blueprintengine')); } catch (_) {}
+try { ({ computeAllBlueprints } = require('./blueprintEngine')); } catch (_) {}
 
 class TelemetryProcessor {
     constructor(client = null) {
@@ -25,6 +25,7 @@ class TelemetryProcessor {
         this.lastPushedReassignJson = '';
         this.lastPushedOrdersJson = '';
         this.lastPushedBlueprintsJson = '';
+        this.lastPushedPlanExpiry = 0;
 
         this.latestStats = {
             status: client ? 'CONNECTED' : 'DISCONNECTED',
@@ -179,6 +180,12 @@ class TelemetryProcessor {
     async runServerEngines(telemetry) {
         if (!this.client) return;
 
+        const planExpiry = (Number(telemetry.tick) || 0) + 600;
+        if (planExpiry !== this.lastPushedPlanExpiry) {
+            this.lastPushedPlanExpiry = planExpiry;
+            this.client.executeCommand(`Memory.serverPlanExpires = ${planExpiry};`).catch(() => {});
+        }
+
         let quotas = null;
         if (typeof computeServerQuotas === 'function') {
             quotas = computeServerQuotas(telemetry);
@@ -202,8 +209,11 @@ class TelemetryProcessor {
                 const rJson = JSON.stringify(collab.reassignments);
                 if (rJson !== this.lastPushedReassignJson) {
                     this.lastPushedReassignJson = rJson;
-                    this.client.executeCommand(`Memory.creepReassignments = Object.assign(Memory.creepReassignments || {}, ${rJson});`).catch(() => {});
+                    this.client.executeCommand(`Memory.creepReassignments = ${rJson};`).catch(() => {});
                 }
+            } else if (this.lastPushedReassignJson !== '{}') {
+                this.lastPushedReassignJson = '{}';
+                this.client.executeCommand(`Memory.creepReassignments = {};`).catch(() => {});
             }
         }
 

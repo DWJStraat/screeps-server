@@ -119,11 +119,28 @@ function computeInterRoomCollaboration(telemetry, quotas = null) {
   const threatenedRooms = [];
   const safeGuardianRooms = [];
 
+  const getRoomEnergy = (room) => {
+    const storageEnergy = room.storage && typeof room.storage === 'object'
+      ? Number(room.storage.energy) || 0
+      : Number(room.storage) || 0;
+    const terminalEnergy = room.terminal && typeof room.terminal === 'object'
+      ? Number(room.terminal.energy) || 0
+      : 0;
+    const containers = (room.topology && Array.isArray(room.topology.containers))
+      ? room.topology.containers
+      : [];
+    const containerEnergy = containers.reduce(
+      (sum, container) => sum + (Number(container.energy) || 0),
+      0
+    );
+    return storageEnergy + terminalEnergy + containerEnergy;
+  };
+
   for (const rn of roomNames) {
     const r = rooms[rn];
     const topo = r.topology || {};
     const hasSpawn = Array.isArray(topo.spawns) && topo.spawns.length > 0;
-    const storageEnergy = Number(r.storage) || 0;
+    const storageEnergy = getRoomEnergy(r);
     const hostiles = Number(r.hostiles) || 0;
     const rcl = Number(r.rcl) || 1;
     const sites = Number(r.constructionSites) || 0;
@@ -131,7 +148,7 @@ function computeInterRoomCollaboration(telemetry, quotas = null) {
     if (hasSpawn && storageEnergy >= 30000 && hostiles === 0) {
       donors.push({ roomName: rn, storageEnergy });
     } else if (
-      (!hasSpawn || rcl <= 2 || (storageEnergy < 8000 && (sites > 0 || r.downgradeRisk))) &&
+      (!hasSpawn || rcl <= 2 || storageEnergy < 8000) &&
       hostiles === 0
     ) {
       const priority = !hasSpawn ? 1 : (r.downgradeRisk ? 2 : 3);
