@@ -21,10 +21,30 @@ app.use(express.json());
 app.use(express.static(PUBLIC_DIR));
 
 let pingTimer = null;
+let reconnectTimer = null;
+let reconnectDelayMs = 5000;
+const MAX_RECONNECT_DELAY_MS = 60000;
+
+function scheduleReconnect(reason) {
+  if (reconnectTimer) return;
+
+  const delay = reconnectDelayMs;
+  reconnectDelayMs = Math.min(reconnectDelayMs * 2, MAX_RECONNECT_DELAY_MS);
+  processor.latestStats.connected = false;
+  processor.latestStats.status = 'RECONNECTING';
+  client.appendLog(`[SOCKET] ${reason} Reconnecting in ${Math.ceil(delay / 1000)}s...`);
+
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    initScreepsSocket();
+  }, delay);
+}
 
 async function initScreepsSocket() {
   if (!TOKEN) {
     console.error('[FATAL] SCREEPS_TOKEN is missing! Check your .env file.');
+    processor.latestStats.status = 'CONFIG_ERROR';
+    processor.latestStats.connected = false;
     processor.latestStats.error = 'SCREEPS_TOKEN missing in .env';
     return;
   }
@@ -60,6 +80,8 @@ async function initScreepsSocket() {
         ws.send(subCmd);
         processor.latestStats.connected = true;
         processor.latestStats.status = 'CONNECTED';
+        processor.latestStats.error = null;
+        reconnectDelayMs = 5000;
         console.log(`Connected to Screeps console stream on ${SHARD} (user: ${me.username}, sub: ${subCmd})`);
         client.appendLog(`Connected to Screeps console stream on ${SHARD}`);
         return;
@@ -102,10 +124,7 @@ async function initScreepsSocket() {
 
     ws.addEventListener('close', () => {
       if (pingTimer) clearInterval(pingTimer);
-      processor.latestStats.connected = false;
-      processor.latestStats.status = 'DISCONNECTED';
-      client.appendLog('[SOCKET] Disconnected — reconnecting in 5s...');
-      setTimeout(initScreepsSocket, 5000);
+      scheduleReconnect('Disconnected.');
     });
 
     ws.addEventListener('error', (err) => {
@@ -114,7 +133,7 @@ async function initScreepsSocket() {
   } catch (err) {
     console.error('Screeps API connection failed:', err.message);
     processor.latestStats.error = `Screeps API error: ${err.message}`;
-    client.appendLog(`[API ERROR] ${err.message}`);
+    scheduleReconnect(`API connection failed: ${err.message}`);
   }
 }
 

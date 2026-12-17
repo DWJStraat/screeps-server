@@ -46,20 +46,27 @@ class ScreepsClient {
           let data = '';
           res.on('data', (chunk) => (data += chunk));
           res.on('end', () => {
+            const statusCode = res.statusCode || 0;
+            let parsed;
             try {
-              const parsed = JSON.parse(data);
-              if (res.statusCode >= 200 && res.statusCode < 300) {
-                resolve(parsed);
-              } else {
-                reject(new Error(parsed.error || `HTTP ${res.statusCode}`));
-              }
-            } catch (e) {
-              if (res.statusCode >= 200 && res.statusCode < 300) {
-                resolve(data);
-              } else {
-                reject(new Error(`HTTP ${res.statusCode}: ${data}`));
-              }
+              parsed = JSON.parse(data);
+            } catch (_) {}
+
+            if (statusCode >= 200 && statusCode < 300) {
+              resolve(parsed === undefined ? data : parsed);
+              return;
             }
+
+            if (parsed && parsed.error) {
+              reject(new Error(`HTTP ${statusCode}: ${parsed.error}`));
+              return;
+            }
+
+            const isHtmlResponse = /^\s*</.test(data);
+            const detail = isHtmlResponse
+              ? 'gateway returned an HTML error page'
+              : data.trim().replace(/\s+/g, ' ').slice(0, 200);
+            reject(new Error(`HTTP ${statusCode}${detail ? `: ${detail}` : ''}`));
           });
         }
       );

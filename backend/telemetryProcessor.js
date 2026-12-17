@@ -83,9 +83,9 @@ class TelemetryProcessor {
             return;
         }
 
-        if (!line.includes('_OT_B64_CHUNK_:')) return;
+        if (!line.includes('__OT_B64_CHUNK__:')) return;
 
-        const match = line.match(/_OT_B64_CHUNK_:(\d+):(\d+):(\d+):([A-Za-z0-9+/=]+)/);
+        const match = line.match(/__OT_B64_CHUNK__:(\d+):(\d+):(\d+):([A-Za-z0-9+/=]+)/);
         if (!match) return;
 
         const [, tickStr, idxStr, totalStr, slice] = match;
