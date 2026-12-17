@@ -22,6 +22,11 @@ function countLiveGlobalRole(rooms, role, targetRoom = null) {
     for (const c of creeps) {
       if (c.role !== role) continue;
       if (targetRoom && c.targetRoom !== targetRoom && rn !== targetRoom) continue;
+      if (
+        (role === 'static_miner' || role === 'remote_miner') &&
+        c.workParts !== undefined &&
+        Number(c.workParts) <= 0
+      ) continue;
       if ((c.ttl || 1500) > 60) count += 1;
     }
   }
@@ -39,6 +44,7 @@ function computeGlobalOrders(telemetry) {
   const roomCaps = telemetry.roomRoleEnergyCaps || {};
   const remoteMines = telemetry.remoteMines || {};
   const roomIntel = telemetry.roomIntel || {};
+  const flows = telemetry.flows || {};
   const orders = [];
 
   const getRoleEnergyCap = (role, roomName) => {
@@ -153,11 +159,26 @@ function computeGlobalOrders(telemetry) {
     const r = rooms[rn];
     const cap = Number(r.energyCapacity) || 0;
     const hasSpawn = Boolean(r.topology && r.topology.spawns && r.topology.spawns.length > 0);
-    if (!hasSpawn || cap >= 700) continue;
+    if (!hasSpawn || cap >= 700 || flows.mining === false) continue;
 
     const sources = (r.topology && r.topology.sources && r.topology.sources.length) || 2;
+    const customMinerCount = telemetry.goalPopulace &&
+      telemetry.goalPopulace[rn] &&
+      telemetry.goalPopulace[rn].static_miner;
+    const requestedMinerCount = customMinerCount === undefined
+      ? sources
+      : Number(customMinerCount);
+    const targetMinerCount = Math.max(
+      0,
+      Math.min(
+        sources,
+        Number.isFinite(requestedMinerCount)
+          ? Math.floor(requestedMinerCount)
+          : sources
+      )
+    );
     const liveMiners = countLiveGlobalRole(rooms, 'static_miner', rn);
-    if (liveMiners < sources) {
+    for (let i = liveMiners; i < targetMinerCount; i++) {
       enqueue('static_miner', rn, 550, 4, 5);
     }
   }
@@ -169,12 +190,15 @@ function computeGlobalOrders(telemetry) {
     if (rooms[remoteRoom] && rooms[remoteRoom].topology && rooms[remoteRoom].topology.spawns && rooms[remoteRoom].topology.spawns.length > 0) {
       continue;
     }
-    const rSources = (roomIntel[remoteRoom] && roomIntel[remoteRoom].sources) || 2;
+    const rSources = Math.max(
+      0,
+      Math.floor(Number((roomIntel[remoteRoom] && roomIntel[remoteRoom].sources) || 2))
+    );
     const liveRMiners = countLiveGlobalRole(rooms, 'remote_miner', remoteRoom);
     const liveRCarriers = countLiveGlobalRole(rooms, 'remote_carrier', remoteRoom);
     const liveReservers = countLiveGlobalRole(rooms, 'reserver', remoteRoom);
 
-    for (let i = liveRMiners; i < rSources; i++) {
+    for (let i = liveRMiners; flows.mining !== false && i < rSources; i++) {
       enqueue('remote_miner', remoteRoom, 700, 5, 6);
     }
     for (let i = liveRCarriers; i < rSources * 2; i++) {

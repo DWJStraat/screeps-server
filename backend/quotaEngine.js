@@ -9,6 +9,12 @@ function parseRoomCoords(roomName) {
   };
 }
 
+function capMinerCount(requestedCount, sourceCount) {
+  const parsedCount = Number(requestedCount);
+  const count = Number.isFinite(parsedCount) ? Math.floor(parsedCount) : sourceCount;
+  return Math.max(0, Math.min(sourceCount, count));
+}
+
 function computeServerQuotas(telemetry) {
   if (!telemetry || !telemetry.rooms) return null;
 
@@ -46,7 +52,9 @@ function computeServerQuotas(telemetry) {
     }
 
     const activeCarriers = creeps.filter((c) => c.role === 'carrier').length;
-    const activeMiners = creeps.filter((c) => c.role === 'static_miner').length;
+    const activeMiners = creeps.filter(
+      (c) => c.role === 'static_miner' && (c.workParts === undefined || Number(c.workParts) > 0)
+    ).length;
 
     // Compute exact role headcounts on the server
     const guard = custom.guard !== undefined
@@ -55,7 +63,7 @@ function computeServerQuotas(telemetry) {
 
     const static_miner = flows.mining === false
       ? 0
-      : (custom.static_miner !== undefined ? custom.static_miner : sourceCount);
+      : capMinerCount(custom.static_miner, sourceCount);
 
     const carrier = flows.carriers === false
       ? 0
@@ -107,7 +115,7 @@ function computeServerQuotas(telemetry) {
       }
 
       const intel = roomIntel[remoteRoom] || {};
-      const rSources = Number(intel.sources) || 2;
+      const rSources = Math.max(0, Math.floor(Number(intel.sources) || 2));
       remotes.push({
         targetRoom: remoteRoom,
         miners: rSources,
