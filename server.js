@@ -12,6 +12,8 @@ const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT) || 3000;
 const SHARD = (process.env.SCREEPS_SHARD || 'shard1').trim();
 const TOKEN = (process.env.SCREEPS_TOKEN || '').trim();
+const TELEMETRY_SEGMENT = Number(process.env.SCREEPS_TELEMETRY_SEGMENT) || 1;
+const SEGMENT_POLL_INTERVAL_MS = 4000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const client = new ScreepsClient(TOKEN, SHARD);
@@ -21,9 +23,18 @@ app.use(express.json());
 app.use(express.static(PUBLIC_DIR));
 
 let pingTimer = null;
+let segmentPollTimer = null;
 let reconnectTimer = null;
 let reconnectDelayMs = 5000;
 const MAX_RECONNECT_DELAY_MS = 60000;
+
+function startSegmentPolling() {
+  if (segmentPollTimer) return;
+  processor.pollSegment(TELEMETRY_SEGMENT);
+  segmentPollTimer = setInterval(() => {
+    processor.pollSegment(TELEMETRY_SEGMENT);
+  }, SEGMENT_POLL_INTERVAL_MS);
+}
 
 function scheduleReconnect(reason) {
   if (reconnectTimer) return;
@@ -42,7 +53,7 @@ function scheduleReconnect(reason) {
 
 async function initScreepsSocket() {
   if (!TOKEN) {
-    console.error('[FATAL] SCREEPS_TOKEN is missing! Check your .env file.');
+    console.log('[FATAL] SCREEPS_TOKEN is missing! Check your .env file.');
     processor.latestStats.status = 'CONFIG_ERROR';
     processor.latestStats.connected = false;
     processor.latestStats.error = 'SCREEPS_TOKEN missing in .env';
@@ -80,7 +91,9 @@ async function initScreepsSocket() {
         ws.send(subCmd);
         processor.latestStats.connected = true;
         processor.latestStats.status = 'CONNECTED';
-        processor.latestStats.error = null;
+        if (processor.latestStats.tick) {
+          processor.latestStats.error = null;
+        }
         reconnectDelayMs = 5000;
         console.log(`Connected to Screeps console stream on ${SHARD} (user: ${me.username}, sub: ${subCmd})`);
         client.appendLog(`Connected to Screeps console stream on ${SHARD}`);
@@ -88,7 +101,7 @@ async function initScreepsSocket() {
       }
 
       if (msg.startsWith('auth failed')) {
-        console.error('[SOCKET] Authentication failed — verify SCREEPS_TOKEN');
+        console.log('[SOCKET] Authentication failed — verify SCREEPS_TOKEN');
         processor.latestStats.connected = false;
         processor.latestStats.status = 'AUTH_FAILED';
         processor.latestStats.error = 'Screeps auth failed — invalid SCREEPS_TOKEN';
@@ -105,7 +118,7 @@ async function initScreepsSocket() {
         if (!channel || !channel.endsWith('/console') || !data) return;
 
         if (data.error) {
-          console.error('[SCREEPS RUNTIME ERROR]', data.error);
+          console.log('[SCREEPS RUNTIME ERROR]', data.error);
           client.appendLog(`[RUNTIME ERROR] ${data.error}`);
         }
 
@@ -118,7 +131,7 @@ async function initScreepsSocket() {
           }
         }
       } catch (err) {
-        console.error('[SOCKET PARSE ERR]', err.message);
+        console.log('[SOCKET PARSE ERR]', err.message);
       }
     });
 
@@ -131,7 +144,7 @@ async function initScreepsSocket() {
       client.appendLog(`[SOCKET ERR] ${err.message || 'WebSocket error'}`);
     });
   } catch (err) {
-    console.error('Screeps API connection failed:', err.message);
+    console.log('Screeps API connection failed:', err.message);
     processor.latestStats.error = `Screeps API error: ${err.message}`;
     scheduleReconnect(`API connection failed: ${err.message}`);
   }
@@ -164,4 +177,5 @@ app.get('/{*splat}', (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`Screeps Telemetry HMI running on http://${HOST}:${PORT}`);
   initScreepsSocket();
+  startSegmentPolling();
 });

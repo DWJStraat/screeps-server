@@ -311,7 +311,7 @@ if (window.ShardRenderer) {
 window.ShardRenderer.render(data);
 }
 } catch (err) {
-console.error('Dashboard refresh error:', err);
+console.log('Dashboard refresh error:', err);
 }
 },
 async start() {
