@@ -1,11 +1,9 @@
 const screepsHttp = require('./screepsHttp');
 const { openRawWebSocket } = require('./screepsWsFrame');
 
-const TELEMETRY_PREFIX = '__OT_B64__:';
-
 class ScreepsWsClient {
-    constructor(onStatsPayload, onStatusError, onDebugLog) {
-        this.onStatsPayload = onStatsPayload;
+    constructor(onShardDetected, onStatusError, onDebugLog) {
+        this.onShardDetected = onShardDetected;
         this.onStatusError = onStatusError;
         this.onDebugLog = onDebugLog;
         this.activeSocket = null;
@@ -33,21 +31,16 @@ class ScreepsWsClient {
 
     sendSockJs(ws, text) {
         if (!ws) return;
-        ws.send(JSON.stringify(Array.of(text)));
+        ws.send(JSON.stringify([text]));
     }
 
-    extractTelemetryFromLogs(logLines, shardName) {
+    forwardConsoleLogs(logLines, shardName) {
         if (!Array.isArray(logLines)) return;
         for (const line of logLines) {
             if (typeof line !== 'string') continue;
-            const idx = line.indexOf(TELEMETRY_PREFIX);
-            if (idx !== -1) {
-                const rest = line.slice(idx + TELEMETRY_PREFIX.length);
-                const match = rest.match(/^[A-Za-z0-9+/=]+/);
-                if (match && match.at(0)) {
-                    this.onStatsPayload(match.at(0), shardName);
-                }
-            } else if (line.trim().length > 0) {
+            // Ignore any legacy __OT_B64__ chunks if an old script is still running
+            if (line.startsWith('__OT_B64__')) continue;
+            if (line.trim().length > 0) {
                 this.logDebug('GAME', `[${shardName || 'shard'}] ${line}`);
             }
         }
@@ -74,14 +67,14 @@ class ScreepsWsClient {
             return;
         }
 
-        let messages = new Array(0);
+        let messages = [];
         if (rawMsg.startsWith('a[')) {
             try {
                 const parsed = JSON.parse(rawMsg.slice(1));
                 if (Array.isArray(parsed)) messages = parsed;
             } catch (_) {}
         } else {
-            messages = Array.of(rawMsg);
+            messages = [rawMsg];
         }
 
         for (const msg of messages) {
@@ -110,18 +103,21 @@ class ScreepsWsClient {
                 try {
                     const packet = JSON.parse(msg);
                     if (Array.isArray(packet) && packet.length >= 2) {
-                        const channel = packet.at(0);
-                        const payload = packet.at(1);
+                        const channel = packet[0];
+                        const payload = packet[1];
 
                         if (channel === consoleChannel && payload && payload.messages) {
                             const incomingShard = payload.shard || screepsHttp.config.shard;
+                            if (incomingShard && typeof this.onShardDetected === 'function') {
+                                this.onShardDetected(incomingShard);
+                            }
                             if (Array.isArray(payload.messages.results)) {
                                 payload.messages.results.forEach((r) => this.logDebug('CMD', `[${incomingShard}] ${r}`));
                             }
                             if (payload.error) {
                                 this.logDebug('ERR', `[${incomingShard}] ${payload.error}`);
                             }
-                            this.extractTelemetryFromLogs(payload.messages.log, incomingShard);
+                            this.forwardConsoleLogs(payload.messages.log, incomingShard);
                         }
                     }
                 } catch (err) {

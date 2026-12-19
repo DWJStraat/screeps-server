@@ -138,7 +138,7 @@ function openRawWebSocket(options, onOpen, onMessage, onClose, onError) {
             const headerStr = rxBuffer.subarray(0, headerEnd).toString('utf8');
             if (!headerStr.startsWith('HTTP/1.1 101')) {
                 const statusLine = headerStr.split('\r\n').at(0);
-                console.error('[WS] Handshake failed:', statusLine);
+                console.log('[WS] Handshake failed:', statusLine);
                 onError(new Error('WebSocket upgrade rejected: ' + statusLine));
                 socket.destroy();
                 return;

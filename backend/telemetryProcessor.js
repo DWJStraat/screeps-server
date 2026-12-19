@@ -49,7 +49,7 @@ class TelemetryProcessor {
                 return JSON.parse(fs.readFileSync(this.cacheFilePath, 'utf8'));
             }
         } catch (err) {
-            console.error('[TelemetryProcessor] Cache read error:', err.message);
+            console.log('[TelemetryProcessor] Cache read error:', err.message);
         }
         return {};
     }
@@ -59,7 +59,7 @@ class TelemetryProcessor {
             if (!fs.existsSync(this.dataDir)) fs.mkdirSync(this.dataDir, { recursive: true });
             fs.writeFileSync(this.cacheFilePath, JSON.stringify(this.terrainCache, null, 2), 'utf8');
         } catch (err) {
-            console.error('[TelemetryProcessor] Cache write error:', err.message);
+            console.log('[TelemetryProcessor] Cache write error:', err.message);
         }
     }
 
@@ -190,7 +190,7 @@ class TelemetryProcessor {
 
             this.runServerEngines(merged);
         } catch (err) {
-            console.error('[TelemetryProcessor] Decode error:', err.message);
+            console.log('[TelemetryProcessor] Decode error:', err.message);
         }
     }
 
