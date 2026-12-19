@@ -115,6 +115,7 @@ function stopPolling() {
 module.exports = {
     getStats: () => Object.assign({}, latestStats, {
         wsConnected: wsClient.isConnected(),
+        segmentConnected: Boolean(pollTimer && !latestStats.error),
         debugLogs: debugLogs.slice(-80)
     }),
     sendConsoleCommand,

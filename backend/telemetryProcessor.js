@@ -26,11 +26,12 @@ class TelemetryProcessor {
         this.lastPushedOrdersJson = '';
         this.lastPushedBlueprintsJson = '';
         this.lastPushedPlanExpiry = 0;
+        this.isPollingSegment = false;
 
         this.latestStats = {
             status: client ? 'CONNECTED' : 'DISCONNECTED',
             connected: Boolean(client),
-            error: 'Waiting for first __OT_B64_CHUNK__ telemetry packet from Screeps...',
+            error: 'Waiting for first Segment 1 telemetry packet from Screeps...',
             logs: []
         };
     }
@@ -60,6 +61,39 @@ class TelemetryProcessor {
             fs.writeFileSync(this.cacheFilePath, JSON.stringify(this.terrainCache, null, 2), 'utf8');
         } catch (err) {
             console.log('[TelemetryProcessor] Cache write error:', err.message);
+        }
+    }
+
+    async pollSegment(segmentId = 1) {
+        if (!this.client || this.isPollingSegment) return;
+        this.isPollingSegment = true;
+
+        try {
+            const shardParam = this.client.shard ? `&shard=${encodeURIComponent(this.client.shard)}` : '';
+            const res = await this.client.request('GET', `/api/user/memory-segment?segment=${segmentId}${shardParam}`);
+            if (!res || res.ok !== 1) {
+                const errMsg = (res && res.error) || `Segment ${segmentId} HTTP fetch failed`;
+                this.latestStats.error = errMsg;
+                return;
+            }
+
+            const rawSegment = typeof res.data === 'string'
+                ? res.data
+                : (res.data && res.data[String(segmentId)]);
+
+            if (!rawSegment) {
+                this.latestStats.error = `Segment ${segmentId} is empty (waiting for Stats.run() to write)...`;
+                return;
+            }
+
+            this.commitJsonPayload(rawSegment, `SEG-${segmentId}`);
+        } catch (err) {
+            this.latestStats.error = `Segment ${segmentId} poll error: ${err.message}`;
+            if (this.client && typeof this.client.appendLog === 'function') {
+                this.client.appendLog(`[SEG ERR] ${err.message}`);
+            }
+        } finally {
+            this.isPollingSegment = false;
         }
     }
 
@@ -175,20 +209,39 @@ class TelemetryProcessor {
         return parsed;
     }
 
+    commitJsonPayload(jsonString, transport = 'SEG-1') {
+        if (!jsonString || typeof jsonString !== 'string') return;
+        try {
+            const parsed = JSON.parse(jsonString);
+            if (!parsed || !parsed.tick) return;
+
+            const isNewTick = parsed.tick !== this.latestStats.tick;
+            const merged = this.mergeWithCachedState(parsed);
+
+            merged.status = 'CONNECTED';
+            merged.connected = true;
+            merged.error = null;
+            merged.transport = transport;
+            merged.shard = (this.client && this.client.shard) || merged.shard;
+            merged.fetchedAt = new Date().toLocaleTimeString();
+            merged.logs = this.client ? this.client.getLogs() : [];
+            this.latestStats = merged;
+
+            if (isNewTick) {
+                this.runServerEngines(merged);
+            }
+        } catch (err) {
+            console.log('[TelemetryProcessor] JSON parse error:', err.message);
+            this.latestStats.error = `Telemetry JSON parse error: ${err.message}`;
+        }
+    }
+
     decodeAndCommit(b64String) {
         if (!b64String || typeof b64String !== 'string') return;
         try {
             const decoded = Buffer.from(b64String, 'base64').toString('utf8');
             if (!decoded) return;
-            const merged = this.mergeWithCachedState(JSON.parse(decoded));
-
-            merged.status = 'CONNECTED';
-            merged.connected = true;
-            merged.fetchedAt = new Date().toLocaleTimeString();
-            merged.logs = this.client ? this.client.getLogs() : [];
-            this.latestStats = merged;
-
-            this.runServerEngines(merged);
+            this.commitJsonPayload(decoded, 'WS-CONSOLE');
         } catch (err) {
             console.log('[TelemetryProcessor] Decode error:', err.message);
         }
